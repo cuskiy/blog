@@ -35,7 +35,7 @@ describe("route", () => {
   });
 
   it("follows the prefix it is given", () => {
-    assert.equal(route("/p/", "love").file, `p/${hashId("love")}/index.html`);
+    assert.equal(route("/tags/", "CSS").file, `tags/${hashId("CSS")}/index.html`);
   });
 
   it("stays put when called again", () => {

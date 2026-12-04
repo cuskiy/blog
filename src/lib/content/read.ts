@@ -5,7 +5,7 @@ import { routes } from "../config.ts";
 import { renderDjot } from "../djot.ts";
 import { exists } from "../fs.ts";
 import { readMemoDate, readPageMeta, readPostMeta, splitFrontmatter } from "../frontmatter.ts";
-import { hashId, route } from "../ids.ts";
+import { hashId, route, routeFromId } from "../ids.ts";
 import type { Memo, Page, Post, Track } from "./model.ts";
 import { TRACKS } from "./music.ts";
 
@@ -60,7 +60,7 @@ export async function loadPages(dir: string): Promise<Page[]> {
     const slug = readSlug(file);
     const { fields, body } = splitFrontmatter(await readFile(join(dir, file), "utf8"), file);
     const { title } = readPageMeta(fields, file);
-    pages.push({ slug, route: route(routes.pages, slug), title, html: renderDjot(body, file) });
+    pages.push({ slug, route: routeFromId(routes.pages, slug), title, html: renderDjot(body, file) });
   }
   return pages;
 }

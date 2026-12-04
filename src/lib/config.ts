@@ -18,7 +18,7 @@ export const routes = {
   posts: "/posts/",
   memos: "/memo/",
   tags: "/tags/",
-  pages: "/p/",
+  pages: "/",
   music: "/music/",
   links: "/links/",
   search: "/search/",

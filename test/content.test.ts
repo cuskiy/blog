@@ -69,8 +69,8 @@ describe("loadPages", () => {
       "colophon.dj": "---\ntitle: Colophon\n---\n\nBody\n",
     });
     assert.deepEqual(
-      (await loadPages(dir)).map((page) => [page.slug, page.title]),
-      [["colophon", "Colophon"]],
+      (await loadPages(dir)).map(({ slug, title, route }) => [slug, title, route.url, route.file]),
+      [["colophon", "Colophon", "/colophon/", "colophon/index.html"]],
     );
     await rm(dir, { recursive: true, force: true });
   });

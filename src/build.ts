@@ -38,7 +38,8 @@ async function emit(path: string, content: string): Promise<void> {
   const body = path.endsWith(".html")
     ? await minifyHtml(content, { collapseWhitespace: true, removeComments: true })
     : content;
-  await writeFile(target, body, "utf8");
+  // Routes from content must not overwrite a fixed page or another emitted file.
+  await writeFile(target, body, { encoding: "utf8", flag: "wx" });
 }
 
 // the name is the content: nothing readable, and a cached copy can never be stale

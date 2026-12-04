@@ -5,7 +5,7 @@ import type { Assets } from "../src/lib/assets.ts";
 import { nav, routes } from "../src/lib/config.ts";
 import type { Post } from "../src/lib/content/index.ts";
 import { formatDate } from "../src/lib/date.ts";
-import { route } from "../src/lib/ids.ts";
+import { route, routeFromId } from "../src/lib/ids.ts";
 import { paginate } from "../src/lib/paginate.ts";
 import { feed } from "../src/pages/feed.ts";
 import { postsPage } from "../src/pages/index.ts";
@@ -139,7 +139,12 @@ describe("tag pages", () => {
 });
 
 describe("pagePage", () => {
-  const page = { slug: "colophon", route: route(routes.pages, "colophon"), title: "Colophon", html: "<p>Body</p>" };
+  const page = {
+    slug: "colophon",
+    route: routeFromId(routes.pages, "colophon"),
+    title: "Colophon",
+    html: "<p>Body</p>",
+  };
 
   it("is canonical at the address it was written to", () => {
     const html = pagePage(page, assets);

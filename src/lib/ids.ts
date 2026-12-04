@@ -18,11 +18,14 @@ export interface Route {
   readonly file: string;
 }
 
-// A name plus the prefix it lives under become one address. The url and the file it lands
-// in are both derived from the id, so the two can never drift apart.
+// The URL and output file are derived together, whether the ID is a slug or a hash.
+export function routeFromId(prefix: string, id: string): Route {
+  const url = `${prefix}${id}/`;
+  return { id, url, file: indexFile(url) };
+}
+
 export function route(prefix: string, name: string): Route {
-  const id = hashId(name);
-  return { id, url: `${prefix}${id}/`, file: indexFile(`${prefix}${id}/`) };
+  return routeFromId(prefix, hashId(name));
 }
 
 // Two entries that land on one file would overwrite each other, so the build stops. Two
