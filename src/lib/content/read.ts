@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { routes } from "../config.ts";
 import { renderDjot } from "../djot.ts";
-import { exists } from "../fs.ts";
+import { hasErrorCode } from "../fs.ts";
 import { readMemoDate, readPageMeta, readPostMeta, splitFrontmatter } from "../frontmatter.ts";
 import { hashId, route, routeFromId } from "../ids.ts";
 import type { Memo, Page, Post, Track } from "./model.ts";
@@ -11,8 +11,22 @@ import { TRACKS } from "./music.ts";
 
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-async function sourceFiles(dir: string): Promise<string[]> {
-  return (await readdir(dir)).filter((file) => file.endsWith(".dj")).toSorted();
+async function sourceFiles(dir: string, optional = false): Promise<string[]> {
+  try {
+    return (await readdir(dir)).filter((file) => file.endsWith(".dj")).toSorted();
+  } catch (error) {
+    // The standalone-pages directory is optional, but an unreadable one is an error.
+    if (optional && hasErrorCode(error, "ENOENT")) {
+      return [];
+    }
+    throw error;
+  }
+}
+
+async function readSource(dir: string, file: string) {
+  const slug = readSlug(file);
+  const { fields, body } = splitFrontmatter(await readFile(join(dir, file), "utf8"), file);
+  return { slug, fields, body };
 }
 
 function readSlug(file: string): string {
@@ -28,8 +42,7 @@ export async function loadPosts(dir: string): Promise<Post[]> {
   const posts: Post[] = [];
 
   for (const file of files) {
-    const slug = readSlug(file);
-    const { fields, body } = splitFrontmatter(await readFile(join(dir, file), "utf8"), file);
+    const { slug, fields, body } = await readSource(dir, file);
     const meta = readPostMeta(fields, file);
     if (meta.draft) {
       continue;
@@ -50,15 +63,9 @@ export async function loadPosts(dir: string): Promise<Post[]> {
 }
 
 export async function loadPages(dir: string): Promise<Page[]> {
-  // the directory may be empty or absent: a site with no extra pages is a normal site
-  if (!(await exists(dir))) {
-    return [];
-  }
-
   const pages: Page[] = [];
-  for (const file of await sourceFiles(dir)) {
-    const slug = readSlug(file);
-    const { fields, body } = splitFrontmatter(await readFile(join(dir, file), "utf8"), file);
+  for (const file of await sourceFiles(dir, true)) {
+    const { slug, fields, body } = await readSource(dir, file);
     const { title } = readPageMeta(fields, file);
     pages.push({ slug, route: routeFromId(routes.pages, slug), title, html: renderDjot(body, file) });
   }
@@ -70,8 +77,7 @@ export async function loadMemos(dir: string): Promise<Memo[]> {
   const memos: Memo[] = [];
 
   for (const file of files) {
-    const slug = readSlug(file);
-    const { fields, body } = splitFrontmatter(await readFile(join(dir, file), "utf8"), file);
+    const { slug, fields, body } = await readSource(dir, file);
     memos.push({
       slug,
       anchor: `m-${hashId(slug)}`,

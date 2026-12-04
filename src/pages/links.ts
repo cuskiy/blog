@@ -1,7 +1,6 @@
 import { layout } from "../components/layout.ts";
 import type { Assets } from "../lib/assets.ts";
-import { routes } from "../lib/config.ts";
-import { site } from "../lib/config.ts";
+import { routes, site } from "../lib/config.ts";
 import { html } from "../lib/html.ts";
 import { friends } from "../lib/links.ts";
 
@@ -18,7 +17,7 @@ export function linksPage(assets: Assets): string {
   const cards = friends.map(
     (friend) =>
       html`    <li class="friend">
-      <img src="${avatar(assets, friend.avatar)}" alt="${friend.name}" width="48" height="48" loading="lazy" decoding="async">
+      <img src="${avatar(assets, friend.avatar)}" alt="" width="48" height="48" loading="lazy" decoding="async">
       <a href="${friend.url}" rel="noopener"><strong>${friend.name}</strong></a>
       <span>${friend.note}</span>
     </li>`,

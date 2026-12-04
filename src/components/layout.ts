@@ -5,7 +5,7 @@ import type { Html } from "../lib/html.ts";
 import { siteFooter } from "./footer.ts";
 import { siteNav } from "./nav.ts";
 
-export interface Layout {
+interface Layout {
   readonly assets: Assets;
   readonly title: string;
   readonly path: string;

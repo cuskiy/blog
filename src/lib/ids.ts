@@ -13,7 +13,6 @@ export function indexFile(prefix: string): string {
 }
 
 export interface Route {
-  readonly id: string;
   readonly url: string;
   readonly file: string;
 }
@@ -21,7 +20,7 @@ export interface Route {
 // The URL and output file are derived together, whether the ID is a slug or a hash.
 export function routeFromId(prefix: string, id: string): Route {
   const url = `${prefix}${id}/`;
-  return { id, url, file: indexFile(url) };
+  return { url, file: indexFile(url) };
 }
 
 export function route(prefix: string, name: string): Route {

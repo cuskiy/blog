@@ -3,57 +3,37 @@ import { describe, it } from "node:test";
 
 import { marquee, type MarqueeFrame } from "../src/client/marquee.ts";
 
-const px = (frame: MarqueeFrame): number => Number(/(-?[\d.]+)px/u.exec(frame.transform)?.[1] ?? 0);
-
-const frame = (frames: MarqueeFrame[], index: number): MarqueeFrame => {
-  const found = frames[index];
-  assert.ok(found, `frame ${index} is missing`);
-  return found;
-};
+function position(frame: MarqueeFrame): number {
+  const x = /translateX\((-?[\d.]+)px\)/u.exec(frame.transform)?.[1];
+  assert.notEqual(x, undefined);
+  return Number(x);
+}
 
 describe("marquee", () => {
-  it("does not move text that fits", () => {
+  it("does not move text that fits or has no space to display", () => {
     assert.equal(marquee(400, 400), undefined);
     assert.equal(marquee(400, 380), undefined);
+    assert.equal(marquee(0, 380), undefined);
   });
 
-  it("moves the scroll, the exit and the entry at one speed", () => {
-    const plan = marquee(240, 900);
+  it("holds at the origin, then wraps from edge to edge without another hold", () => {
+    const width = 240.25;
+    const text = 900.5;
+    const plan = marquee(width, text);
     assert.ok(plan);
-    const { frames, duration } = plan;
-    const speed = (start: number, end: number): number => {
-      const span = (frame(frames, end).offset - frame(frames, start).offset) * duration;
-      const distance = Math.abs(px(frame(frames, end)) - px(frame(frames, start)));
-      return Math.round((distance / span) * 1000);
-    };
-    for (const [start, end] of [
-      [1, 2],
-      [3, 4],
-      [6, 7],
-    ] as const) {
-      const measured = speed(start, end);
-      assert.ok(Math.abs(measured - 60) <= 1, `segment ${start}->${end} runs at ${measured}px per second`);
-    }
-  });
+    const [start, depart, exit, enter, returned] = plan.frames;
+    assert.ok(start && depart && exit && enter && returned);
+    assert.deepEqual(plan.frames.map(position), [0, 0, -text, width, 0]);
 
-  it("waits at the start, at the end and out of sight", () => {
-    const plan = marquee(240, 900);
-    assert.ok(plan);
-    const { frames, duration } = plan;
-    const span = (start: number, end: number): number =>
-      (frame(frames, end).offset - frame(frames, start).offset) * duration;
-    assert.ok(Math.abs(span(0, 1) - 900) <= 1, "the start hold is 900ms");
-    assert.ok(Math.abs(span(2, 3) - 900) <= 1, "the end hold is 900ms");
-    assert.ok(Math.abs(span(5, 6) - 900) <= 1, "the beat between passes is 900ms");
-  });
+    const time = (frame: MarqueeFrame): number => frame.offset * plan.duration;
+    assert.equal(time(start), 0);
+    assert.ok(Math.abs(time(depart) - 900) < 1);
+    assert.equal(time(exit), time(enter));
+    assert.equal(time(returned), plan.duration);
 
-  it("steps from the far left to the far right in one frame", () => {
-    const plan = marquee(240, 900);
-    assert.ok(plan);
-    const { frames } = plan;
-    assert.equal(px(frame(frames, 4)), -900);
-    assert.equal(px(frame(frames, 5)), 240);
-    assert.equal(frame(frames, 4).offset, frame(frames, 5).offset);
-    assert.equal(px(frame(frames, frames.length - 1)), 0);
+    const pixelsPerSecond = (a: MarqueeFrame, b: MarqueeFrame): number =>
+      ((position(a) - position(b)) / (time(b) - time(a))) * 1000;
+    assert.ok(Math.abs(pixelsPerSecond(depart, exit) - 34) < 0.01);
+    assert.ok(Math.abs(pixelsPerSecond(enter, returned) - 34) < 0.01);
   });
 });

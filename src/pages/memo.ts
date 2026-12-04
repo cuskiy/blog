@@ -1,5 +1,6 @@
 import { layout } from "../components/layout.ts";
-import { pagination, pageUrl } from "../components/pagination.ts";
+import { pagination } from "../components/pagination.ts";
+import { pageUrl } from "../lib/paginate.ts";
 import type { PagePosition } from "../components/pagination.ts";
 import type { Assets } from "../lib/assets.ts";
 import { routes } from "../lib/config.ts";
@@ -7,7 +8,7 @@ import type { Memo } from "../lib/content/index.ts";
 import { formatDate } from "../lib/date.ts";
 import { html, raw } from "../lib/html.ts";
 
-export function memoPage(memos: readonly Memo[], position: PagePosition, assets: Assets): string {
+export function memoPage(memos: readonly Memo[], position: PagePosition, assets: Assets, totalMemos: number): string {
   const items = memos.map(
     (memo) => html`    <li class="memo" id="${memo.anchor}">
       <article>
@@ -22,8 +23,8 @@ ${raw(memo.html)}
   const body =
     memos.length === 0
       ? html`  <p class="empty">还没有随笔。</p>`
-      : html`  <p class="post-count">共 ${memos.length} 条随笔</p>
-  <ul class="memo-list">
+      : html`  <p class="post-count">共 ${totalMemos} 条随笔</p>
+  <ul class="memo-list" aria-label="随笔列表">
 ${items}
   </ul>
 ${pagination({ ...position, base: routes.memos })}`;

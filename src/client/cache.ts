@@ -1,3 +1,6 @@
-// The soundfont and the tracks are large and rarely change, so they get a cache of their own:
-// bump the version here after replacing one of those files.
-export const dataCache = "blog-data-1";
+// Both the cache namespace and request URLs follow the published media bytes.
+declare const __MEDIA_VERSION__: string;
+
+export const dataCachePrefix = "blog-data-";
+export const dataCache = `${dataCachePrefix}${__MEDIA_VERSION__}`;
+export const mediaQuery = `?v=${__MEDIA_VERSION__}`;

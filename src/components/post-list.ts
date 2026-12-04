@@ -21,12 +21,12 @@ function postCard(post: Post): Html {
     </li>`;
 }
 
-export function postSection(posts: readonly Post[]): Html {
+export function postSection(posts: readonly Post[], count = posts.length): Html {
   if (posts.length === 0) {
     return html`  <p class="empty">还没有文章。</p>`;
   }
 
-  return html`  <p class="post-count">共 ${posts.length} 篇文章</p>
+  return html`  <p class="post-count">共 ${count} 篇文章</p>
   <ul class="post-list" aria-label="文章列表">
 ${posts.map((post) => postCard(post))}
   </ul>`;

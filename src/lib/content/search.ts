@@ -1,16 +1,19 @@
+import { decodeHTML } from "entities";
+
 import { routes } from "../config.ts";
 import { formatDate } from "../date.ts";
 import { route } from "../ids.ts";
-import type { Memo, Post, SearchEntry } from "./model.ts";
+import { pageUrl } from "../paginate.ts";
+import type { SearchEntry } from "../search-data.ts";
+import type { Memo, Post } from "./model.ts";
 
 function plainText(html: string): string {
-  return html
-    .replace(/<[^>]+>/g, " ")
-    .replace(/\s+/g, " ")
+  return decodeHTML(html.replace(/<[^>]+>/gu, " "))
+    .replace(/\s+/gu, " ")
     .trim();
 }
 
-export function searchIndex(posts: readonly Post[], memos: readonly Memo[]): SearchEntry[] {
+export function searchIndex(posts: readonly Post[], memoPages: readonly (readonly Memo[])[]): SearchEntry[] {
   const postEntries: SearchEntry[] = posts.map((post) => ({
     kind: "post",
     title: post.title,
@@ -21,15 +24,20 @@ export function searchIndex(posts: readonly Post[], memos: readonly Memo[]): Sea
     text: plainText(post.html),
   }));
 
-  const memoEntries: SearchEntry[] = memos.map((memo) => ({
-    kind: "memo",
-    title: formatDate(memo.date),
-    url: `${routes.memos}#${memo.anchor}`,
-    date: memo.date,
-    dateLabel: formatDate(memo.date),
-    tags: [],
-    text: plainText(memo.html),
-  }));
+  const memoEntries: SearchEntry[] = memoPages.flatMap((memos, index) =>
+    memos.map((memo) => {
+      const dateLabel = formatDate(memo.date);
+      return {
+        kind: "memo",
+        title: dateLabel,
+        url: `${pageUrl(routes.memos, index + 1)}#${memo.anchor}`,
+        date: memo.date,
+        dateLabel,
+        tags: [],
+        text: plainText(memo.html),
+      };
+    }),
+  );
 
-  return [...postEntries, ...memoEntries].toSorted((a, b) => (a.date < b.date ? 1 : -1));
+  return [...postEntries, ...memoEntries].toSorted((a, b) => b.date.localeCompare(a.date));
 }

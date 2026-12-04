@@ -6,8 +6,8 @@ import { html } from "../lib/html.ts";
 
 export function musicPage(tracks: readonly Track[], assets: Assets): string {
   const rows = tracks.map(
-    (track, index) => html`      <li>
-        <button type="button" data-track="${track.file}" data-index="${index}">
+    (track) => html`      <li>
+        <button type="button" data-track="${track.file}" disabled>
           <span class="music-title"><span class="music-title-line">${track.title}</span></span>
           <span class="music-wave" aria-hidden="true">
             <span class="wave-drift wave-drift-far"></span>

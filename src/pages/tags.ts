@@ -8,20 +8,19 @@ import { html } from "../lib/html.ts";
 export function tagIndexPage(tags: readonly Tag[], assets: Assets): string {
   const items = tags.map(
     (tag) =>
-      html`    <li><a href="${tag.route.url}">${tag.name}<span class="count">${tag.posts.length}</span></a></li>`,
+      html`    <li><a href="${tag.route.url}" aria-label="${tag.name}，${tag.posts.length} 篇文章">${tag.name}<span class="count">${tag.posts.length}</span></a></li>`,
   );
 
   return layout({
     assets,
     title: "标签",
     path: routes.tags,
-    nav: routes.tags,
     heading: "标签",
     body:
       tags.length === 0
         ? html`  <p class="empty">还没有标签。</p>`
         : html`  <p class="post-count">共 ${tags.length} 个标签</p>
-  <ul class="tag-list">
+  <ul class="tag-list" aria-label="标签列表">
 ${items}
   </ul>`,
   });

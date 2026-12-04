@@ -8,12 +8,13 @@
     "node": ">=24"
   },
   "scripts": {
-    "code": "npm run fmt && npm run lint && npm run lint:css && npm run typecheck",
+    "code": "npm run fmt:check && npm run lint && npm run lint:css && npm run typecheck",
     "build": "npm run code && node src/cli.ts build",
     "serve": "npm run code && node src/cli.ts serve",
     "fmt": "prettier --write .",
+    "fmt:check": "prettier --check .",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p src/client && tsc --noEmit -p src/worker",
     "test": "node --test \"test/**/*.test.ts\"",
     "check": "npm run code && npm test && node src/cli.ts build && npm run verify:output",
     "verify:output": "node scripts/verify-output.ts",
@@ -27,6 +28,7 @@
     "@eslint/js": "^10.0.1",
     "@types/html-minifier-terser": "^7.0.2",
     "@types/node": "^26.6.6",
+    "entities": "^4.5.0",
     "esbuild": "^0.28.2",
     "eslint": "^10.14.0",
     "eslint-config-prettier": "^10.1.8",

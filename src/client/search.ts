@@ -1,45 +1,35 @@
-import type { SearchEntry } from "../lib/content/model.ts";
+import { searchIndexUrl } from "../lib/assets.ts";
+import { readSearchEntries } from "../lib/search-data.ts";
+import type { SearchEntry } from "../lib/search-data.ts";
 import { element } from "./dom.ts";
+import { excerpt, matchEntry, matcher } from "./search-matches.ts";
+import type { MatchedText } from "./search-matches.ts";
 
 const contextChars = 60;
 
 const form = element<HTMLFormElement>(".search-form");
 const input = element<HTMLInputElement>("[data-search]");
+const submit = element<HTMLButtonElement>(".search-submit");
 const count = element<HTMLElement>("[data-search-count]");
 const list = element<HTMLUListElement>("[data-search-results]");
 
-let entries: readonly SearchEntry[] = [];
+let entries: readonly SearchEntry[] | "loading" | "failed" = "loading";
 
-function markMatches(parent: HTMLElement, text: string, needle: string): void {
-  const haystack = text.toLowerCase();
+function markMatches(parent: HTMLElement, { text, matches }: MatchedText): void {
   let from = 0;
-
-  for (;;) {
-    const at = haystack.indexOf(needle, from);
-    if (at < 0) {
-      parent.append(text.slice(from));
-      return;
-    }
-
-    const end = at + needle.length;
-    if (at > from) {
-      parent.append(text.slice(from, at));
+  for (const { start, end } of matches) {
+    if (start > from) {
+      parent.append(text.slice(from, start));
     }
     const mark = document.createElement("mark");
-    mark.textContent = text.slice(at, end);
+    mark.textContent = text.slice(start, end);
     parent.append(mark);
     from = end;
   }
+  parent.append(text.slice(from));
 }
 
-function snippet(text: string, needle: string): string {
-  const at = text.toLowerCase().indexOf(needle);
-  const start = Math.max(0, at - contextChars);
-  const end = Math.min(text.length, at + needle.length + contextChars);
-  return `${start > 0 ? "…" : ""}${text.slice(start, end)}${end < text.length ? "…" : ""}`;
-}
-
-function card(entry: SearchEntry, needle: string): HTMLLIElement {
+function card({ entry, title, text, tags }: NonNullable<ReturnType<typeof matchEntry>>): HTMLLIElement {
   const isMemo = entry.kind === "memo";
   const item = document.createElement("li");
   item.className = isMemo ? "memo" : "post";
@@ -52,11 +42,11 @@ function card(entry: SearchEntry, needle: string): HTMLLIElement {
   if (isMemo) {
     const date = document.createElement("p");
     date.className = "memo-date";
-    markMatches(date, entry.title, needle);
+    markMatches(date, title);
     link.append(date);
   } else {
     const heading = document.createElement("h2");
-    markMatches(heading, entry.title, needle);
+    markMatches(heading, title);
     link.append(heading);
   }
   article.append(link);
@@ -68,50 +58,71 @@ function card(entry: SearchEntry, needle: string): HTMLLIElement {
     time.dateTime = entry.date;
     time.textContent = entry.dateLabel;
     meta.append(time);
-    for (const tag of entry.tags) {
+    for (const tag of tags) {
       const anchor = document.createElement("a");
       anchor.href = tag.url;
-      markMatches(anchor, tag.name, needle);
+      markMatches(anchor, tag.name);
       meta.append(anchor);
     }
     article.append(meta);
   }
 
-  if (entry.text.toLowerCase().includes(needle)) {
-    const excerpt = document.createElement("p");
-    excerpt.className = "post-excerpt";
-    markMatches(excerpt, snippet(entry.text, needle), needle);
-    article.append(excerpt);
+  const snippet = excerpt(text, contextChars);
+  if (snippet !== undefined) {
+    const paragraph = document.createElement("p");
+    paragraph.className = "post-excerpt";
+    markMatches(paragraph, snippet);
+    article.append(paragraph);
   }
 
   return item;
 }
 
-function searchable(entry: SearchEntry): string {
-  return [entry.title, entry.text, ...entry.tags.map((tag) => tag.name)].join(" ").toLowerCase();
-}
-
 function filter(query: string): void {
-  const needle = query.trim().toLowerCase();
-  const hits = needle === "" ? [] : entries.filter((entry) => searchable(entry).includes(needle));
-
-  list.replaceChildren(...hits.map((entry) => card(entry, needle)));
-  count.textContent = needle === "" ? "" : `找到 ${hits.length} 条结果`;
+  if (entries === "failed") {
+    count.textContent = "搜索索引未能加载";
+    return;
+  }
+  const needle = query.trim();
+  if (needle === "") {
+    list.replaceChildren();
+    count.textContent = "";
+    return;
+  }
+  if (entries === "loading") {
+    count.textContent = "正在加载搜索索引…";
+    return;
+  }
+  const match = matcher(needle);
+  const hits: HTMLLIElement[] = [];
+  for (const entry of entries) {
+    const hit = matchEntry(entry, match);
+    if (hit !== undefined) {
+      hits.push(card(hit));
+    }
+  }
+  list.replaceChildren(...hits);
+  count.textContent = `找到 ${hits.length} 条结果`;
 }
 
 form.addEventListener("submit", (event) => {
   event.preventDefault();
   filter(input.value);
 });
+input.placeholder = "标题、标签或正文";
+input.disabled = false;
+submit.disabled = false;
 
-void fetch("/assets/search.json")
-  .then((response) => response.json() as Promise<readonly SearchEntry[]>)
-  .then((data) => {
-    entries = data;
+void fetch(searchIndexUrl)
+  .then(async (response) => {
+    if (!response.ok) {
+      throw new Error(`search index returned HTTP ${response.status}`);
+    }
+    entries = readSearchEntries(await response.json());
     filter(input.value);
   })
   .catch((error: unknown) => {
-    // without the index there is nothing to search, and the count says so
     console.error(error);
-    count.textContent = "搜索索引未能加载";
+    entries = "failed";
+    filter(input.value);
   });

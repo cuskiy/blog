@@ -55,7 +55,7 @@ describe("formatDate", () => {
 });
 
 describe("page shell", () => {
-  const html = postsPage([post("a", "A")], { page: 1, total: 1 }, assets);
+  const html = postsPage([post("a", "A")], { page: 1, total: 1 }, assets, 1);
 
   it("links the stylesheet from the site root", () => {
     assert.match(html, /<link rel="stylesheet" href="\/assets\/style\.css">/);
@@ -175,19 +175,19 @@ describe("aboutPage", () => {
 
 describe("empty state", () => {
   it("says so instead of rendering an empty list", () => {
-    const html = postsPage([], { page: 1, total: 1 }, assets);
+    const html = postsPage([], { page: 1, total: 1 }, assets, 0);
     assert.match(html, /<p class="empty">还没有文章。<\/p>/);
     assert.doesNotMatch(html, /post-list/);
   });
 
   it("renders the list as a real list", () => {
-    const html = postsPage([post("a", "A")], { page: 1, total: 1 }, assets);
+    const html = postsPage([post("a", "A")], { page: 1, total: 1 }, assets, 1);
     assert.match(html, /<ul class="post-list"/);
     assert.match(html, /<li class="post">/);
   });
 
   it("wraps the heading element, not just its text", () => {
-    const html = postsPage([post("a", "A")], { page: 1, total: 1 }, assets);
+    const html = postsPage([post("a", "A")], { page: 1, total: 1 }, assets, 1);
     assert.match(html, /<li class="post">\s*<article>\s*<a href="[^"]+"><h2>A<\/h2><\/a>/u);
   });
 });
@@ -216,11 +216,11 @@ describe("pagination", () => {
   });
 
   it("renders no navigation when everything fits on one page", () => {
-    assert.doesNotMatch(postsPage([post("a", "A")], { page: 1, total: 1 }, assets), /page-nav/);
+    assert.doesNotMatch(postsPage([post("a", "A")], { page: 1, total: 1 }, assets, 1), /page-nav/);
   });
 
   it("links to the next and previous page, and back to the first", () => {
-    const html = postsPage([post("a", "A")], { page: 2, total: 3 }, assets);
+    const html = postsPage([post("a", "A")], { page: 2, total: 3 }, assets, 45);
     assert.match(html, /<a href="\/" rel="prev">← 较新<\/a>/);
     assert.match(html, /<a href="\/page\/3\/" rel="next">较旧 →<\/a>/);
     assert.match(html, /<span class="page-now">2 \/ 3<\/span>/);
@@ -229,14 +229,15 @@ describe("pagination", () => {
 
 describe("accessibility", () => {
   it("gives pages without a visible heading a hidden one", () => {
-    assert.match(postsPage([], { page: 1, total: 1 }, assets), /<h1 class="visually-hidden">文章<\/h1>/);
+    assert.match(postsPage([], { page: 1, total: 1 }, assets, 0), /<h1 class="visually-hidden">文章<\/h1>/);
     assert.match(searchPage(assets), /<h1 class="visually-hidden">搜索<\/h1>/);
   });
 
   it("keeps the list entry marked on a later page of it", () => {
-    const html = postsPage([post("a", "A")], { page: 2, total: 3 }, assets);
+    const html = postsPage([post("a", "A")], { page: 2, total: 3 }, assets, 45);
     assert.match(html, /<a href="\/" aria-current="page">文章<\/a>/);
     assert.ok(html.includes('<link rel="canonical" href="https://blog.ity.moe/page/2/">'));
+    assert.match(html, /共 45 篇文章/u);
   });
 
   it("marks the current page in the navigation", () => {
@@ -257,6 +258,10 @@ describe("feed", () => {
 
   it("carries the body as escaped html", () => {
     assert.match(xml, /<content type="html">&lt;p&gt;Body&lt;\/p&gt;<\/content>/);
+  });
+
+  it("identifies the author on the feed", () => {
+    assert.match(xml, /<author><name>Cuskiy<\/name><\/author>/u);
   });
 
   it("stamps entries with RFC 3339 dates", () => {

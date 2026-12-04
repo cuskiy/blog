@@ -62,6 +62,10 @@ describe("readPostMeta", () => {
     assert.throws(() => meta("---\ntitle: A\n---\n"), /post\.dj: frontmatter is missing date/);
   });
 
+  it("rejects an unknown key even when it has a special object-property name", () => {
+    assert.throws(() => meta(valid.replace("title:", "__proto__: x\ntitle:")), /unknown frontmatter field __proto__/u);
+  });
+
   it("rejects an impossible date", () => {
     assert.throws(() => meta(valid.replace("2025-06-12", "2025-02-30")), /real date/);
     assert.throws(() => meta(valid.replace("2025-06-12", "2025-6-2")), /real date/);

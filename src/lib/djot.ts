@@ -36,13 +36,16 @@ const ascii = /^[\x20-\x7e]+$/u;
 // points at one follows; ids that are already ASCII are left exactly as written.
 function asciiIds(html: string): string {
   const renamed = new Map<string, string>();
-  const taken = new Set<string>();
+  const ids = / id="([^"]+)"/gu;
+  // Reserve existing ASCII IDs before assigning any new ones, including later headings.
+  const taken = new Set(
+    Array.from(html.matchAll(ids), ([, id]) => id).filter((id) => id !== undefined && ascii.test(id)),
+  );
   let index = 0;
 
-  const withIds = html.replace(/ id="([^"]+)"/gu, (match, id: string) => {
+  const withIds = html.replace(ids, (match, id: string) => {
     index += 1;
     if (ascii.test(id)) {
-      taken.add(id);
       return match;
     }
 

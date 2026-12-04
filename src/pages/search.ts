@@ -12,8 +12,8 @@ export function searchPage(assets: Assets): string {
     script: assets.scripts.search,
     body: html`  <form class="search-form" role="search">
     <label class="visually-hidden" for="search-input">搜索内容</label>
-    <input class="search-input" id="search-input" type="search" data-search autocomplete="off" placeholder="标题、标签或正文">
-    <button class="search-submit" type="submit" aria-label="搜索">
+    <input class="search-input" id="search-input" type="search" data-search autocomplete="off" placeholder="搜索需要加载脚本" disabled>
+    <button class="search-submit" type="submit" aria-label="搜索" disabled>
       <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4.5 4.5"/></svg>
     </button>
   </form>

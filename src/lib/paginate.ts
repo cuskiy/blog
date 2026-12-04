@@ -1,3 +1,7 @@
+export function pageUrl(base: string, page: number): string {
+  return page === 1 ? base : `${base}page/${page}/`;
+}
+
 export function paginate<T>(items: readonly T[], size: number): readonly (readonly T[])[] {
   if (!Number.isInteger(size) || size < 1) {
     throw new Error(`page size must be a positive integer, got ${String(size)}`);

@@ -851,18 +851,23 @@ main {
     }
   }
 
-  /* the box stays put and cuts one line; the line inside is as wide as its text and is what
-     moves when the row plays. The line does not change size between resting and playing, so a
-     pause never re-measures the row. */
+  /* The box clips the moving line; at rest the line clips its own text with an ellipsis. */
   & .music-title {
+    flex: 1;
     min-inline-size: 0;
     overflow: hidden;
     white-space: nowrap;
-    text-overflow: ellipsis;
 
     & .music-title-line {
       display: block;
       inline-size: max-content;
+      max-inline-size: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+
+      &[data-scrolling] {
+        max-inline-size: none;
+      }
     }
   }
 }
@@ -871,7 +876,6 @@ main {
   position: relative;
   inline-size: var(--wave-width);
   block-size: var(--wave-height);
-  margin-inline-start: auto;
   overflow: hidden;
   opacity: 0;
   transition: opacity var(--ease);
@@ -919,14 +923,6 @@ main {
       4px 0,
       13px 0;
   }
-}
-
-/* The box cuts one line and the line inside slides. The motion itself is built in the client
-   from the measured width, because the segments differ in length and a stylesheet can only give
-   each one a share of a single duration. */
-.music-room[data-playing] .music-list button[aria-current] .music-title {
-  /* the title fades out at its own edge instead of running into the wave beside it */
-  mask-image: linear-gradient(90deg, black calc(100% - var(--space-4)), transparent);
 }
 
 /* the playing row is marked by a note in front of its title */

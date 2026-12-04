@@ -3,12 +3,15 @@ interface NavItem {
   readonly path: string;
 }
 
+const author = "Cuskiy";
+
 export const site = {
   url: "https://blog.ity.moe",
   title: "苏斯基的博客",
   motto: "星空辽阔，何处是乡",
   lang: "zh-CN",
-  footer: "© 2026 Cuskiy",
+  author,
+  footer: `© 2026 ${author}`,
 } as const;
 
 // Every address the build writes to. The fixed pages are readable; the content routes are

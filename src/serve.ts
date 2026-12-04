@@ -1,11 +1,13 @@
-import { readFile } from "node:fs/promises";
+import { readFile, realpath, stat } from "node:fs/promises";
 import { createServer } from "node:http";
-import type { IncomingMessage, ServerResponse } from "node:http";
+import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { extname, join, resolve, sep } from "node:path";
 
 import { build, dist } from "./build.ts";
+import { hasErrorCode } from "./lib/fs.ts";
 
 const htmlType = "text/html; charset=utf-8";
+const textType = "text/plain; charset=utf-8";
 
 const mimeTypes: Readonly<Record<string, string>> = {
   ".html": htmlType,
@@ -14,76 +16,104 @@ const mimeTypes: Readonly<Record<string, string>> = {
   ".xml": "application/atom+xml; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
   ".mid": "audio/midi",
-  ".sf3": "application/octet-stream",
   ".svg": "image/svg+xml",
   ".png": "image/png",
   ".jpg": "image/jpeg",
   ".webp": "image/webp",
   ".avif": "image/avif",
   ".json": "application/json",
-  ".txt": "text/plain; charset=utf-8",
+  ".txt": textType,
   ".webmanifest": "application/manifest+json",
 };
 
-async function notFound(response: ServerResponse): Promise<void> {
-  try {
-    const page = await readFile(join(dist, "404.html"));
-    response.writeHead(404, { "content-type": htmlType });
-    response.end(page);
-  } catch {
-    // only reachable before the first build, when there is no page to send as it is
-    response.writeHead(404, { "content-type": htmlType });
-    response.end("<h1>404</h1>\n");
+function requestTarget(target: string | undefined): { url: URL; path: string } | undefined {
+  if (!target?.startsWith("/") || target.startsWith("//") || /[\\#\s]/u.test(target)) {
+    return undefined;
   }
-}
-
-function requestPath(url: string | undefined): string | undefined {
   try {
-    return decodeURIComponent(new URL(url ?? "/", "http://localhost").pathname);
+    const url = new URL(target, "http://localhost");
+    const path = decodeURIComponent(url.pathname);
+    return path.includes("\0") || path.includes("\\") || path.startsWith("//") ? undefined : { url, path };
   } catch {
+    // A malformed request target is a client error rather than a server failure.
     return undefined;
   }
 }
 
-async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
-  const path = requestPath(request.url);
-  if (path === undefined) {
-    await notFound(response);
-    return;
+async function fileIn(root: string, path: string): Promise<string | undefined> {
+  const prefix = `${root}${sep}`;
+  const file = resolve(root, `.${path}`);
+  if (!file.startsWith(prefix)) {
+    return undefined;
   }
-
-  if (!path.endsWith("/") && extname(path) === "") {
-    response.writeHead(301, { location: `${path}/` });
-    response.end();
-    return;
-  }
-
-  const file = resolve(dist, `.${path.endsWith("/") ? `${path}index.html` : path}`);
-  if (!file.startsWith(dist + sep)) {
-    await notFound(response);
-    return;
-  }
-
   try {
-    const body = await readFile(file);
-    response.writeHead(200, { "content-type": mimeTypes[extname(file)] ?? "application/octet-stream" });
-    response.end(body);
-  } catch {
-    await notFound(response);
+    const actual = await realpath(file);
+    return actual.startsWith(prefix) && (await stat(actual)).isFile() ? actual : undefined;
+  } catch (error) {
+    if (hasErrorCode(error, "ENOENT") || hasErrorCode(error, "ENOTDIR")) {
+      return undefined;
+    }
+    throw error;
   }
 }
 
-export async function serve(port: number): Promise<void> {
-  const server = createServer((request, response) => {
-    void handle(request, response).catch(() => {
+function send(response: ServerResponse, status: number, type: string, body: Buffer | string): void {
+  response.writeHead(status, { "content-type": type, "content-length": Buffer.byteLength(body) });
+  response.end(body);
+}
+
+export async function createPreviewServer(directory: string): Promise<Server> {
+  const root = await realpath(directory);
+  const fallback = await fileIn(root, "/404.html");
+  if (fallback === undefined) {
+    throw new Error(`${join(root, "404.html")}: missing published error page`);
+  }
+  const missingPage = await readFile(fallback);
+
+  async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      response.writeHead(405, { allow: "GET, HEAD" });
+      response.end();
+      return;
+    }
+    const target = requestTarget(request.url);
+    if (target === undefined) {
+      send(response, 400, textType, "Bad request\n");
+      return;
+    }
+
+    const { path, url } = target;
+    const requestedFile = path.endsWith("/") ? `${path}index.html` : path;
+    const file = await fileIn(root, requestedFile);
+    if (file !== undefined) {
+      send(response, 200, mimeTypes[extname(requestedFile)] ?? "application/octet-stream", await readFile(file));
+    } else if (
+      !path.endsWith("/") &&
+      extname(path) === "" &&
+      (await fileIn(root, `${path}/index.html`)) !== undefined
+    ) {
+      response.writeHead(301, { location: `${url.pathname}/${url.search}` });
+      response.end();
+    } else {
+      send(response, 404, htmlType, missingPage);
+    }
+  }
+
+  return createServer((request, response) => {
+    void handle(request, response).catch((error: unknown) => {
+      console.error(error);
       if (response.headersSent) {
         response.destroy();
       } else {
-        void notFound(response);
+        send(response, 500, textType, "Internal server error\n");
       }
     });
   });
+}
 
+export async function serve(port: number): Promise<void> {
+  const count = await build();
+  const server = await createPreviewServer(dist);
   await new Promise<void>((resolveListen, rejectListen) => {
     server.once("error", rejectListen);
     server.listen(port, () => {
@@ -91,12 +121,10 @@ export async function serve(port: number): Promise<void> {
       resolveListen();
     });
   }).catch((error: unknown) => {
-    if (error instanceof Error && "code" in error && error.code === "EADDRINUSE") {
-      throw new Error(`port ${port} is already in use; stop the other server first`);
+    if (hasErrorCode(error, "EADDRINUSE")) {
+      throw new Error(`port ${port} is already in use; stop the other server first`, { cause: error });
     }
     throw error;
   });
-
-  const count = await build();
   console.log(`built ${count} posts, serving http://localhost:${port}/`);
 }

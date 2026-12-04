@@ -3,7 +3,7 @@ import prettier from "eslint-config-prettier";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["dist", "dist.tmp", "node_modules", "*.config.js"] },
+  { ignores: ["dist", "dist.tmp", "dist.old", "node_modules", "*.config.js"] },
   js.configs.recommended,
   ...tseslint.configs.strictTypeChecked,
   ...tseslint.configs.stylisticTypeChecked,
@@ -18,8 +18,8 @@ export default tseslint.config(
     },
   },
   {
-    files: ["src/client/**/*.ts"],
-    languageOptions: { globals: { caches: "readonly", self: "readonly" } },
+    files: ["src/client/**/*.ts", "src/worker/**/*.ts"],
+    languageOptions: { globals: { caches: "readonly" } },
   },
   {
     files: ["test/**/*.ts"],

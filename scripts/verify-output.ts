@@ -1,9 +1,13 @@
 import { readdir, readFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 
+import { decodeHTML } from "entities";
 import { transform } from "esbuild";
 
+import { searchIndexUrl } from "../src/lib/assets.ts";
 import { site } from "../src/lib/config.ts";
+import { readSearchEntries } from "../src/lib/search-data.ts";
+import { moduleSpecifiers, publishedReference } from "./published-references.ts";
 
 const dist = "dist";
 const failures: string[] = [];
@@ -66,7 +70,11 @@ function checkTags(where: string, html: string): void {
   }
 }
 
-function checkHtml(where: string, html: string, files: Set<string>): void {
+function htmlIds(html: string): string[] {
+  return Array.from(html.matchAll(/\sid="([^"]+)"/gu), ([, id]) => decodeHTML(id ?? ""));
+}
+
+function checkHtml(where: string, html: string): void {
   checkTags(where, html);
 
   if (/<style\b/i.test(html)) fail(where, "inline <style>");
@@ -85,7 +93,7 @@ function checkHtml(where: string, html: string, files: Set<string>): void {
     }
   }
 
-  const ids = [...html.matchAll(/\sid="([^"]+)"/gu)].map((match) => match[1]);
+  const ids = htmlIds(html);
   const duplicated = ids.filter((id, index) => ids.indexOf(id) !== index);
   if (duplicated.length > 0) fail(where, `duplicate id ${duplicated.join(", ")}`);
 
@@ -101,18 +109,17 @@ function checkHtml(where: string, html: string, files: Set<string>): void {
     if (!tag.includes("type=")) fail(where, "<button> without type");
   }
 
-  if (html.includes("<main") && (html.match(/<main\b/gu) ?? []).length !== 1) {
+  if ((html.match(/<main\b/gu) ?? []).length !== 1) {
     fail(where, "expected exactly one <main>");
   }
   for (const [tag] of html.matchAll(/<nav\b[^>]*>/gu)) {
     if (!tag.includes("aria-label=")) fail(where, "<nav> without aria-label");
   }
+}
 
-  for (const [, value] of html.matchAll(/(?:href|src)="(\/[^"#?]*)"/gu)) {
-    const path = decodeURIComponent(value ?? "");
-    const target = path.endsWith("/") ? `${path}index.html` : path;
-    if (!files.has(target.slice(1))) fail(where, `missing ${target}`);
-  }
+function outputUrl(file: string): URL {
+  const path = file.slice(dist.length + 1).replace(/(^|\/)index\.html$/u, "$1");
+  return new URL(`/${path}`, site.url);
 }
 
 // a page is canonical at the address it is served from; the error page is the exception
@@ -123,8 +130,7 @@ function checkCanonical(page: string, html: string): void {
     return;
   }
 
-  const address = `/${page.slice(dist.length + 1).replace(/index\.html$/u, "")}`;
-  const expected = `${site.url}${address}`;
+  const expected = outputUrl(page).href;
   if (found.length !== 1) {
     fail(page, `expected one canonical link, found ${String(found.length)}`);
   } else if (found[0] !== expected) {
@@ -146,10 +152,47 @@ async function main(): Promise<void> {
     fail("robots.txt", "still blocks every crawler");
   }
 
+  const pages = new Map<string, { source: string; ids: ReadonlySet<string> }>();
   for (const page of html) {
     const source = await readFile(page, "utf8");
-    checkHtml(page, source, files);
+    pages.set(page.slice(dist.length + 1), { source, ids: new Set(htmlIds(source)) });
+    checkHtml(page, source);
     checkCanonical(page, source);
+  }
+
+  function checkReference(where: string, value: string): void {
+    try {
+      const target = publishedReference(value, outputUrl(where));
+      if (target === undefined) {
+        return;
+      }
+      if (!files.has(target.file)) {
+        fail(where, `missing ${value} (${target.file})`);
+      } else if (target.fragment !== "" && pages.get(target.file)?.ids.has(target.fragment) === false) {
+        fail(where, `missing anchor ${value}`);
+      }
+    } catch {
+      fail(where, `invalid reference ${JSON.stringify(value)}`);
+    }
+  }
+
+  for (const [file, { source }] of pages) {
+    for (const [, value] of source.matchAll(/\s(?:href|src)="([^"]*)"/gu)) {
+      checkReference(join(dist, file), decodeHTML(value ?? ""));
+    }
+  }
+
+  const indexFile = join(dist, searchIndexUrl.slice(1));
+  try {
+    const entries = readSearchEntries(JSON.parse(await readFile(indexFile, "utf8")));
+    for (const entry of entries) {
+      checkReference(indexFile, entry.url);
+      for (const tag of entry.tags) {
+        checkReference(indexFile, tag.url);
+      }
+    }
+  } catch (error) {
+    fail(indexFile, String(error));
   }
 
   const source = css === undefined ? undefined : await readFile(css, "utf8");
@@ -201,10 +244,9 @@ async function main(): Promise<void> {
     if (code.length === 0) fail(script, "empty");
     if (/sourceMappingURL|eval\(|new Function\(/u.test(code)) fail(script, "unexpected code");
 
-    // a split bundle refers to its chunks by name; a missing one only shows up in the browser
-    for (const [, target] of code.matchAll(/(?:from|import)\("\.\/([\w.-]+\.js)"\)/gu)) {
-      const sibling = join(dirname(script), target ?? "");
-      if (!files.has(sibling.slice(dist.length + 1))) fail(script, `imports missing ${target}`);
+    // Check static imports, re-exports and literal dynamic imports in minified bundles.
+    for (const target of moduleSpecifiers(script, code)) {
+      checkReference(script, target);
     }
   }
 

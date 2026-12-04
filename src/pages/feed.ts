@@ -31,6 +31,7 @@ export function feed(posts: readonly Post[]): string {
 <feed xmlns="http://www.w3.org/2005/Atom">
   <title>${site.title}</title>
   <subtitle>${site.motto}</subtitle>
+  <author><name>${site.author}</name></author>
   <link href="${absolute("/")}" rel="alternate"/>
   <link href="${absolute("/feed.xml")}" rel="self"/>
   <id>${absolute("/")}</id>

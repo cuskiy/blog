@@ -29,7 +29,8 @@ describe("hashId", () => {
 
 describe("route", () => {
   it("derives the address and the file from one id", () => {
-    const { id, url, file } = route("/posts/", "style-test");
+    const { url, file } = route("/posts/", "style-test");
+    const id = hashId("style-test");
     assert.equal(url, `/posts/${id}/`);
     assert.equal(file, `posts/${id}/index.html`);
   });

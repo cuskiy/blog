@@ -1,5 +1,6 @@
 import { html } from "../lib/html.ts";
 import type { Html } from "../lib/html.ts";
+import { pageUrl } from "../lib/paginate.ts";
 
 export interface PagePosition {
   readonly page: number;
@@ -8,11 +9,6 @@ export interface PagePosition {
 
 interface Pagination extends PagePosition {
   readonly base: string;
-}
-
-// the address of page n of a paginated list; page one is the list's own address
-export function pageUrl(base: string, number: number): string {
-  return number === 1 ? base : `${base}page/${number}/`;
 }
 
 export function pagination({ page, total, base }: Pagination): Html {

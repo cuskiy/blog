@@ -35,6 +35,15 @@ describe("renderDjot", () => {
     );
   });
 
+  it("does not reuse a later heading’s existing ASCII id", () => {
+    const html = renderDjot("## 中文标题\n\n## section-1\n\n[jump](#中文标题)\n", file);
+    assert.deepEqual(
+      [...html.matchAll(/id="([^"]+)"/gu)].map((match) => match[1]),
+      ["section-1-2", "section-1"],
+    );
+    assert.match(html, /href="#section-1-2"/u);
+  });
+
   it("follows a link that pointed at the heading before it was renamed", () => {
     assert.match(renderDjot("## 中文标题\n\n[jump](#中文标题)\n", file), /href="#section-1"/u);
   });

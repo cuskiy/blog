@@ -41,7 +41,7 @@ export function splitFrontmatter(source: string, file: string): Frontmatter {
     fail(file, "the frontmatter is never closed with ---");
   }
 
-  const fields: Record<string, string> = {};
+  const fields = new Map<string, string>();
   for (const [offset, line] of lines.slice(1, end).entries()) {
     const trimmed = line.trim();
     if (trimmed === "" || trimmed.startsWith("#")) {
@@ -52,13 +52,13 @@ export function splitFrontmatter(source: string, file: string): Frontmatter {
       fail(file, `line ${offset + 2} is not a key: value pair: ${JSON.stringify(trimmed)}`);
     }
     const key = trimmed.slice(0, colon).trim();
-    if (Object.hasOwn(fields, key)) {
+    if (fields.has(key)) {
       fail(file, `line ${offset + 2} repeats the field ${key}`);
     }
-    fields[key] = unquote(trimmed.slice(colon + 1).trim());
+    fields.set(key, unquote(trimmed.slice(colon + 1).trim()));
   }
 
-  return { fields, body: lines.slice(end + 1).join("\n") };
+  return { fields: Object.fromEntries(fields), body: lines.slice(end + 1).join("\n") };
 }
 
 function checkKeys(fields: Readonly<Record<string, string>>, allowed: readonly string[], file: string): void {

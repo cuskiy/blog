@@ -34,13 +34,3 @@ export interface Page {
   readonly title: string;
   readonly html: string;
 }
-
-export interface SearchEntry {
-  readonly kind: "post" | "memo";
-  readonly title: string;
-  readonly url: string;
-  readonly date: string;
-  readonly dateLabel: string;
-  readonly tags: readonly { readonly name: string; readonly url: string }[];
-  readonly text: string;
-}
