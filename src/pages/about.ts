@@ -35,15 +35,16 @@ ${rows}
   </section>`;
 }
 
-export function aboutPage(assets: Assets): string {
+export function aboutPage(assets: Assets, art: Html): string {
   return layout({
     assets,
     title,
     path: routes.about,
-    // the title stays in the document outline only; the page is the contact list
     heading: title,
     body: html`  <article>
-${contactSection()}  </article>`,
+${contactSection()}
+    <figure class="about-art" role="img" aria-label="桃色头发的猫耳女孩线稿">${art}</figure>
+  </article>`,
     script: assets.scripts.about,
   });
 }

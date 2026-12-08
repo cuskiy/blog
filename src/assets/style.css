@@ -353,6 +353,19 @@ main {
   }
 }
 
+.about-art {
+  margin: var(--space-7) 0 0;
+  padding-inline: var(--page-pad);
+
+  & svg {
+    display: block;
+    inline-size: 100%;
+    max-inline-size: var(--art-max);
+    block-size: auto;
+    margin-inline: auto;
+  }
+}
+
 /* surfaces: a card or chip only ever moves between a surface tone and its hover pair */
 
 .post,

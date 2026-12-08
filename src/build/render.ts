@@ -1,9 +1,11 @@
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { searchIndexUrl } from "../lib/assets.ts";
 import type { Assets } from "../lib/assets.ts";
 import { perPage, routes } from "../lib/config.ts";
 import { collectTags, loadMemos, loadPages, loadPosts, loadTracks, searchIndex } from "../lib/content/index.ts";
+import { raw } from "../lib/html.ts";
 import { assertDistinct, indexFile } from "../lib/ids.ts";
 import { manifest } from "../lib/manifest.ts";
 import { pageUrl, paginate } from "../lib/paginate.ts";
@@ -44,7 +46,8 @@ export async function render(
   await emit("feed.xml", feed(posts));
   await emit("manifest.webmanifest", JSON.stringify(manifest(assets), null, 2));
   await emit("404.html", notFoundPage(assets));
-  await emit(indexFile(routes.about), aboutPage(assets));
+  const aboutArt = raw(await readFile(join(root, "cuskiy-line-art.svg"), "utf8"));
+  await emit(indexFile(routes.about), aboutPage(assets, aboutArt));
   await emit(indexFile(routes.links), linksPage(assets));
   await emit(indexFile(routes.tags), tagIndexPage(tags, assets));
   await emit(indexFile(routes.search), searchPage(assets));

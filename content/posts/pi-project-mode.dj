@@ -2,7 +2,7 @@
 title: pi-project-mode 项目
 date: 2026-12-04
 tags: pi
-summary: 一个尝试解决 Agent (Pi Coding Agent）的结构性缺陷的项目。打造一个实现声明式优先，不依赖会话上下文，图建模，规则推导，多 AI 高效分工的全新 Agent 工作方式。
+summary: 一个计划中的，尝试解决 Agent 的结构性缺陷的项目。打造一个实现声明式优先，不依赖会话上下文，图建模，规则推导，多 AI 高效分工的全新 Agent 工作方式。
 ---
 
 

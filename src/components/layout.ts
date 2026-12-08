@@ -40,6 +40,7 @@ export function layout({
   <title>${title}</title>
   <meta name="description" content="${description}">
   <link rel="icon" href="${assets.favicon}" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="${assets.siteAvatar}" type="image/svg+xml" sizes="any">
   <link rel="alternate" type="application/atom+xml" title="${site.title}" href="/feed.xml">
   <link rel="manifest" href="/manifest.webmanifest">
 ${canonical ? html`  <link rel="canonical" href="${site.url}${path}">\n` : ""}

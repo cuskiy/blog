@@ -5,6 +5,7 @@ import type { Assets } from "../src/lib/assets.ts";
 import { nav, routes } from "../src/lib/config.ts";
 import type { Post } from "../src/lib/content/index.ts";
 import { formatDate } from "../src/lib/date.ts";
+import { raw } from "../src/lib/html.ts";
 import { route, routeFromId } from "../src/lib/ids.ts";
 import { paginate } from "../src/lib/paginate.ts";
 import { feed } from "../src/pages/feed.ts";
@@ -26,7 +27,7 @@ const assets: Assets = {
   favicon: "/assets/favicon.ico",
   icons: [{ src: "/assets/icon-192.png", sizes: "192x192", type: "image/png" }],
   art: "/assets/lineart.webp",
-  siteAvatar: "/assets/cuskiy.avif",
+  siteAvatar: "/assets/cuskiy.svg",
   avatars: { "sakura.webp": "/assets/a0b1e4f593.webp" },
 };
 
@@ -153,12 +154,13 @@ describe("pagePage", () => {
 });
 
 describe("aboutPage", () => {
-  const html = aboutPage(assets);
+  const html = aboutPage(assets, raw('<svg viewBox="0 0 1 1"></svg>'));
 
-  it("is the contact list, with the title kept for the outline", () => {
+  it("keeps the title for the outline and puts the illustration below the contact list", () => {
     assert.match(html, /<h1 class="visually-hidden">关于<\/h1>/);
     assert.doesNotMatch(html, /class="page-head"/);
     assert.match(html, /<h2 class="section-title">联系方式<\/h2>/);
+    assert.match(html, /<\/section>\s*<figure\b[^>]*><svg\b/);
     assert.match(html, /<script type="module" src="\/assets\/about\.js"><\/script>/);
   });
 
