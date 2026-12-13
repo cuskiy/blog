@@ -18,16 +18,7 @@ export interface Resources {
 }
 
 export type Failure =
-  | "input"
-  | "state"
-  | "activation"
-  | "bank"
-  | "midi"
-  | "capacity"
-  | "length"
-  | "timeout"
-  | "output"
-  | "disposed";
+  "input" | "state" | "activation" | "bank" | "midi" | "capacity" | "length" | "timeout" | "output" | "disposed";
 
 export type Request =
   | { type: "bank"; id: number; data: ArrayBuffer; rate: number }

@@ -366,7 +366,7 @@ export function createPlayer(options?: {
 
   function receive(data: Reply): void {
     const cmd = pending;
-    if (!cmd || cmd.id !== data.id) return;
+    if (cmd?.id !== data.id) return;
     if (data.type === "error") {
       fail(failure(data.code, data.message));
       return;

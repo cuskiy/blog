@@ -390,7 +390,10 @@ fn tuning_and_controller_reset_preserve_independent_parameters() {
     for ctrl in kept {
         assert_eq!(ch.cc[usize::from(ctrl)], 42);
     }
-    assert_eq!((ch.cc[11], ch.cc[66], ch.poly[60], ch.pressure), (127, 0, 0, 0));
+    assert_eq!(
+        (ch.cc[11], ch.cc[66], ch.poly[60], ch.pressure),
+        (127, 0, 0, 0)
+    );
     ch.control(6, 0); // Null selection after reset.
     assert_eq!(cents(&ch), 250.);
     ch.control(101, 0);

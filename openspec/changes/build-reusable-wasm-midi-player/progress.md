@@ -1,8 +1,8 @@
 # Progress
 
-[Section 11](tasks.md#11-complete-render-before-playback-source-and-fixtures-only) implemented, not verified. This supersedes the real-time output and queue measurements below. The worker renders through the last release before native Web Audio scheduling. Only the current performance is kept, up to 256 MiB of stereo PCM, separate from the bank and WASM heap. Replacement cancels old work. Seeking and replay reuse buffers; pause freezes the audio clock. Manual gain now scales the protected 9× render. The worklet, sink module and delivery counters are gone.
+[Section 11](tasks.md#11-complete-render-before-playback-source-and-fixtures-only) implemented; static checks and builds passed. This supersedes the real-time output and queue measurements below. The worker renders through the last release before native Web Audio scheduling. Only the current performance is kept, up to 256 MiB of stereo PCM, separate from the bank and WASM heap. Replacement cancels old work. Seeking and replay reuse buffers; pause freezes the audio clock. Manual gain now scales the protected 9× render. The worklet, sink module and delivery counters are gone.
 
-Both hosts show preparation progress and the size limit. Added transport and peak protection cases. No checks, builds, tests or listening this round. Next, when authorized: run strict checks, fixtures and release relink, then confirm browser timing at seams, cancellation, pause through the tail, memory and startup cost. Physical output and the reported crackle remain unverified.
+Both hosts show preparation progress and the size limit. Added transport and peak protection cases. `nix build .#code .#site .#player .#example` passed on aarch64-linux after formatting and an optional-chain lint fix. No tests or listening this round. Next, when authorized: run fixtures and release relink, then confirm browser timing at seams, cancellation, pause through the tail, memory and startup cost. Physical output and the reported crackle remain unverified.
 
 ## Earlier implementation notes
 
