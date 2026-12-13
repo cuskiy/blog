@@ -1,0 +1,9 @@
+variant bank file observations startTicks endTicks deltaMs cpuPct minTickDelta maxContentSwapKiB distinctLargestContentProcesses
+quarter full test 62 37811 38369 60067 9.3 2 6672 1
+render full test 62 38391 39282 60087 14.8 2 220368 1
+quarter grand test 62 39334 39992 60037 11 0 9808 1
+render grand test 62 40033 40618 60151 9.7 4 535456 1
+quarter grand faded-bk 47 40658 42090 45809 31.3 9 218560 1
+render grand faded-bk 66 42141 45281 65050 48.3 11 178416 1
+short grand faded-bk 67 45333 48202 65078 44.1 0 25504 1
+long grand faded-bk 66 48251 51313 65065 47.1 18 53216 1

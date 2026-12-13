@@ -20,21 +20,19 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: "24"
-          cache: npm
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
 
-      - run: npm ci
+      - name: Check packages, tests and source relinking
+        run: nix flake check --no-update-lock-file --print-build-logs
 
-      - name: Build and check
-        run: npm run check
+      - name: Select the checked site
+        run: nix build --no-update-lock-file --print-build-logs .#site
 
       - uses: actions/configure-pages@v6
 
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: dist
+          path: result/
 
   deploy:
     needs: build

@@ -3,7 +3,6 @@ import { createServer } from "node:http";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { extname, join, resolve, sep } from "node:path";
 
-import { build, dist } from "./build.ts";
 import { hasErrorCode } from "./lib/fs.ts";
 
 const htmlType = "text/html; charset=utf-8";
@@ -16,6 +15,8 @@ const mimeTypes: Readonly<Record<string, string>> = {
   ".xml": "application/atom+xml; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
   ".mid": "audio/midi",
+  ".wasm": "application/wasm",
+  ".gz": "application/gzip",
   ".svg": "image/svg+xml",
   ".png": "image/png",
   ".jpg": "image/jpeg",
@@ -111,9 +112,8 @@ export async function createPreviewServer(directory: string): Promise<Server> {
   });
 }
 
-export async function serve(port: number): Promise<void> {
-  const count = await build();
-  const server = await createPreviewServer(dist);
+export async function serve(directory: string, port: number): Promise<void> {
+  const server = await createPreviewServer(directory);
   await new Promise<void>((resolveListen, rejectListen) => {
     server.once("error", rejectListen);
     server.listen(port, () => {
@@ -126,5 +126,5 @@ export async function serve(port: number): Promise<void> {
     }
     throw error;
   });
-  console.log(`built ${count} posts, serving http://localhost:${port}/`);
+  console.log(`serving ${directory} at http://localhost:${port}/`);
 }

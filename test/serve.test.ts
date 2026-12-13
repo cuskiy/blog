@@ -19,6 +19,7 @@ it("serves only published files, responds to HEAD, and preserves directory URL e
   const dist = join(fixture, "dist");
   await mkdir(join(dist, "你好"), { recursive: true });
   await writeFile(join(dist, "404.html"), "Not found");
+  await writeFile(join(dist, "player.wasm"), Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0));
   await writeFile(join(dist, "你好", "index.html"), "你好");
   await writeFile(join(fixture, "external.txt"), "Outside the published directory");
   await symlink(join(fixture, "external.txt"), join(dist, "external.txt"));
@@ -33,6 +34,9 @@ it("serves only published files, responds to HEAD, and preserves directory URL e
   const address = server.address();
   assert.ok(address && typeof address !== "string");
   const origin = `http://127.0.0.1:${String(address.port)}`;
+  const wasm = await fetch(`${origin}/player.wasm`);
+  assert.equal(wasm.headers.get("content-type"), "application/wasm");
+  assert.equal((await wasm.arrayBuffer()).byteLength, 8);
   const slug = encodeURIComponent("你好");
 
   const redirect = await fetch(`${origin}/${slug}?q=1`, { redirect: "manual" });

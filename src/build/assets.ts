@@ -1,14 +1,17 @@
+import { createHash } from "node:crypto";
 import { cp, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join } from "node:path";
 
 import { build as esbuild } from "esbuild";
 
 import type { Assets } from "../lib/assets.ts";
-import { hashId } from "../lib/ids.ts";
+import { soundFontCredits } from "../lib/assets.ts";
+import { routes, site } from "../lib/config.ts";
+import { hashId, indexFile } from "../lib/ids.ts";
 import { friends } from "../lib/links.ts";
 import { emitMedia } from "./media.ts";
 
-export async function bundle(root: string, staging: string): Promise<Assets> {
+export async function bundle(root: string, staging: string) {
   async function writeBundleFile(path: string, contents: Uint8Array): Promise<void> {
     const target = join(staging, path);
     await mkdir(dirname(target), { recursive: true });
@@ -61,6 +64,17 @@ export async function bundle(root: string, staging: string): Promise<Assets> {
       entryPoints: [join(root, "src", `${name}.ts`)],
       bundle: true,
       splitting: format === "esm",
+      plugins: [
+        {
+          name: "standalone-player",
+          setup(build) {
+            build.onResolve({ filter: /\/player\/web\/index\.ts$/ }, () => ({
+              path: `${player}/index.js`,
+              external: true,
+            }));
+          },
+        },
+      ],
       format,
       minify: true,
       target: "esnext",
@@ -84,45 +98,41 @@ export async function bundle(root: string, staging: string): Promise<Assets> {
     return { entry, files };
   }
 
-  async function emitScript(name: string, options: ScriptOptions): Promise<string> {
-    const { entry, files } = await compileScript(`client/${name}`, options);
+  // Use exactly the same relocatable ES module and companions as a standalone host.
+  const directory = process.env.PLAYER_RELEASE;
+  if (!directory) throw new Error("Missing PLAYER_RELEASE: build the site with nix build .#site");
+  const player = `/assets/player/${hashId(await readFile(join(directory, "SHA256SUMS")))}`;
+  // Own the staging directory: recursively copying a Nix output would make it read-only.
+  const musicFiles: string[] = [];
+  for (const name of (await readdir(directory)).toSorted()) {
+    const path = `${player}/${name}`;
+    await writeBundleFile(path, await readFile(join(directory, name)));
+    musicFiles.push(path);
+  }
+  async function emitScript(name: string, options: ScriptOptions, offline = false): Promise<string> {
+    const { entry, files } = await compileScript(name, options);
     for (const file of files) {
-      await writeBundleFile(`assets/js/${file.name}`, file.contents);
+      const path = `assets/js/${file.name}`;
+      await writeBundleFile(path, file.contents);
+      if (offline) musicFiles.push(`/${path}`);
     }
     return `/assets/js/${entry.name}`;
   }
 
-  // the worklet is fetched by URL from inside the player, so it carries its own hash: a cached
-  // copy can never end up paired with a newer library
-  async function emitProcessor(): Promise<string> {
-    const source = await readFile(
-      join(root, "node_modules", "spessasynth_lib", "dist", "spessasynth_processor.min.js"),
-    );
-    return writeAsset("assets/processor", ".js", source);
-  }
-
-  const mediaDefine = { __MEDIA_VERSION__: JSON.stringify(await emitMedia(join(root, "static"), staging)) };
-
-  async function emitWorker(version: string): Promise<void> {
-    const { files } = await compileScript("worker/sw", {
-      format: "iife",
-      define: { ...mediaDefine, __ASSET_VERSION__: JSON.stringify(version) },
-    });
-    const [worker] = files;
-    if (worker === undefined || files.length !== 1) {
-      throw new Error("the service worker must compile to exactly one file");
-    }
-    // registered by URL, so this one file keeps a stable name
-    await writeBundleFile("sw.js", worker.contents);
-  }
-  const processor = await emitProcessor();
-  const define = { ...mediaDefine, __PROCESSOR_URL__: JSON.stringify(processor) };
+  const source = join(root, "static");
+  const media = await emitMedia(source, staging);
+  const download = await emitScript("worker/font", { format: "iife" }, true);
+  const define = {
+    __FONT_WORKER_URL__: JSON.stringify(download),
+    __FONT_FILES__: JSON.stringify(media.fonts),
+    __MIDI_URLS__: JSON.stringify(media.midi),
+  };
 
   const scripts: Assets["scripts"] = {
-    music: await emitScript("music", { format: "esm", define }),
-    search: await emitScript("search", { format: "esm" }),
-    oneko: await emitScript("oneko", { format: "iife" }),
-    about: await emitScript("about", { format: "esm" }),
+    music: await emitScript("client/music", { format: "esm", define }, true),
+    search: await emitScript("client/search", { format: "esm" }),
+    oneko: await emitScript("client/oneko", { format: "iife" }),
+    about: await emitScript("client/about", { format: "esm" }),
   };
 
   const css = await writeAsset("assets", ".css", await compileStyle());
@@ -143,14 +153,50 @@ export async function bundle(root: string, staging: string): Promise<Assets> {
     }
   }
 
-  // the worker stamps its asset cache with this, so a deploy retires the previous one
-  await emitWorker(hashId([css, ...Object.values(scripts), ...Object.values(avatars)].join(" ")));
-
-  await cp(join(root, "static", "robots.txt"), join(staging, "robots.txt"));
+  await cp(join(source, "robots.txt"), join(staging, "robots.txt"));
 
   // the site's own avatar is a blogroll address, so it is published as it stands
   const siteAvatar = "/assets/cuskiy.svg";
-  await cp(join(root, "cuskiy.svg"), join(staging, siteAvatar.slice(1)));
+  await cp(join(source, "cuskiy.svg"), join(staging, siteAvatar.slice(1)));
 
-  return { css, scripts, favicon, icons, art, siteAvatar, avatars };
+  const assets: Assets = { css, scripts, favicon, icons, art, player, siteAvatar, avatars };
+
+  // Include the final HTML, not just the JS: changing the playlist changes the offline page.
+  async function emitWorker(): Promise<void> {
+    const files = [
+      routes.music,
+      "/manifest.webmanifest",
+      siteAvatar,
+      soundFontCredits,
+      ...musicFiles,
+      css,
+      art,
+      favicon,
+      ...icons.map((icon) => icon.src),
+      ...Object.values(media.midi),
+    ];
+    const integrity: Record<string, string> = {};
+    for (const url of files) {
+      const path = url === routes.music ? indexFile(url) : new URL(url, site.url).pathname;
+      const bytes = await readFile(join(staging, path));
+      integrity[url] = `sha256-${createHash("sha256").update(bytes).digest("base64")}`;
+    }
+    const { files: outputs } = await compileScript("worker/sw", {
+      format: "iife",
+      define: {
+        __MUSIC_VERSION__: JSON.stringify(hashId(JSON.stringify(integrity))),
+        __OFFLINE_FILES__: JSON.stringify(integrity),
+        __ASSET_VERSION__: JSON.stringify(
+          hashId([css, ...Object.values(scripts), ...Object.values(avatars)].join(" ")),
+        ),
+      },
+    });
+    const [worker] = outputs;
+    if (worker === undefined || outputs.length !== 1) {
+      throw new Error("the service worker must compile to exactly one file");
+    }
+    await writeBundleFile("sw.js", worker.contents);
+  }
+
+  return { assets, emitWorker };
 }

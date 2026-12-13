@@ -1,3 +1,4 @@
+import type { SoundFont } from "../assets.ts";
 import type { Route } from "../ids.ts";
 
 export interface Post {
@@ -25,7 +26,9 @@ export interface Tag {
 
 export interface Track {
   readonly file: string;
+  readonly soundFont: SoundFont;
   readonly title: string;
+  readonly artist?: string;
 }
 
 export interface Page {

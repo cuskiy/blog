@@ -10,7 +10,7 @@ import { site } from "./lib/config.ts";
 import { hasErrorCode } from "./lib/fs.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-export const dist = join(root, "dist");
+const dist = join(root, "dist");
 const staging = join(root, "dist.tmp");
 const previous = `${dist}.old`;
 const lock = join(root, "dist.lock");
@@ -94,7 +94,9 @@ export async function build(): Promise<number> {
   try {
     await restorePrevious();
     await rm(staging, { recursive: true, force: true });
-    const count = await render(root, await bundle(root, staging), emit);
+    const { assets, emitWorker } = await bundle(root, staging);
+    const count = await render(root, assets, emit);
+    await emitWorker();
 
     await publish();
     return count;

@@ -1,0 +1,3 @@
+161.0.1
+{"bank":"full","indexedBytes":0,"bankMs":48,"pages":9923,"endPages":9923,"peak":0.031174184754490852,"firstDecode":60416,"frames":2880512,"predict":{"count":468,"totalMs":407,"p50":1,"p99":2,"maxMs":3},"batch":{"count":16,"totalMs":407,"p50":17,"p99":63,"maxMs":63},"blocks":{"count":2813,"totalMs":695,"p50":0,"p99":1,"maxMs":2},"stats":[58982400,25952256,624,0,0,77]}
+{"bank":"grand","indexedBytes":0,"bankMs":75,"pages":10278,"endPages":10278,"peak":0.06364108622074127,"firstDecode":60416,"frames":2880512,"predict":{"count":1854,"totalMs":1256,"p50":1,"p99":2,"maxMs":2},"batch":{"count":34,"totalMs":1256,"p50":30,"p99":102,"maxMs":102},"blocks":{"count":2813,"totalMs":445,"p50":0,"p99":1,"maxMs":2},"stats":[238157824,57933824,334,0,0,77]}

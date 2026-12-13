@@ -1,0 +1,321 @@
+
+added 159 packages in 1s
+npm warn install-scripts 1 package has install scripts not yet covered by allowScripts:
+npm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+
+> blog@0.1.0 check
+> npm run code && npm test && node src/cli.ts build && npm run verify:output
+
+
+> blog@0.1.0 code
+> npm run rust:check && npm run fmt:check && npm run lint && npm run lint:css && npm run typecheck
+
+
+> blog@0.1.0 rust:check
+> cd player && sh prepare.sh && cargo fmt --all --check && cargo check --locked --workspace --all-targets
+
+./.oxisynth.dmtOExwt/oxisynth.crate: OK
+patching file src/core/midi.rs
+patching file src/core/mod.rs
+patching file src/core/soundfont/instrument.rs
+patching file src/core/soundfont/mod.rs
+patching file src/core/soundfont/preset.rs
+patching file src/core/soundfont/sample.rs
+patching file src/core/voice_pool/mod.rs
+patching file src/core/voice_pool/voice/dsp_float.rs
+patching file src/core/voice_pool/voice/mod.rs
+patching file src/core/write/mod.rs
+patching file src/lib.rs
+    Checking byteorder v1.5.1
+    Checking log v0.4.35
+    Checking oxisynth-chorus v0.1.0
+    Checking ogg v0.8.0
+    Checking bitflags v2.13.2
+    Checking oxisynth-reverb v0.1.0
+    Checking soundfont v0.1.0
+    Checking tinyvec v1.13.3
+    Checking lewton v0.10.2
+    Checking oxisynth v0.1.0 (/home/cuskiy/Projects/.midi-clean-r2.a2zUaoFg/player/oxisynth)
+    Checking midly v0.5.3
+    Checking midi-render v0.1.0 (/home/cuskiy/Projects/.midi-clean-r2.a2zUaoFg/player/render)
+    Checking midi-sink v0.1.0 (/home/cuskiy/Projects/.midi-clean-r2.a2zUaoFg/player/sink)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.15s
+
+> blog@0.1.0 fmt:check
+> prettier --check .
+
+Checking formatting...
+All matched files use Prettier code style!
+
+> blog@0.1.0 lint
+> eslint .
+
+
+> blog@0.1.0 lint:css
+> stylelint "src/assets/*.css"
+
+
+> blog@0.1.0 typecheck
+> tsc --noEmit && tsc --noEmit -p src/client && tsc --noEmit -p src/worker && tsc --noEmit -p player/web && tsc --noEmit -p player/web/worker && tsc --noEmit -p player/example
+
+
+> blog@0.1.0 test
+> npm run rust:test && node --test "test/**/*.test.ts"
+
+
+> blog@0.1.0 rust:test
+> cd player && sh prepare.sh && cargo test --locked --release --workspace
+
+   Compiling byteorder v1.5.1
+   Compiling log v0.4.35
+   Compiling oxisynth-chorus v0.1.0
+   Compiling ogg v0.8.0
+   Compiling tinyvec v1.13.3
+   Compiling bitflags v2.13.2
+   Compiling oxisynth-reverb v0.1.0
+   Compiling soundfont v0.1.0
+   Compiling oxisynth v0.1.0 (/home/cuskiy/Projects/.midi-clean-r2.a2zUaoFg/player/oxisynth)
+   Compiling lewton v0.10.2
+   Compiling midly v0.5.3
+   Compiling midi-render v0.1.0 (/home/cuskiy/Projects/.midi-clean-r2.a2zUaoFg/player/render)
+   Compiling midi-sink v0.1.0 (/home/cuskiy/Projects/.midi-clean-r2.a2zUaoFg/player/sink)
+    Finished `release` profile [optimized] target(s) in 16.06s
+     Running unittests src/lib.rs (target/release/build/midi-render/739626a9bd238625/out/midi_render-739626a9bd238625)
+
+running 19 tests
+test bank::tests::independent_bank ... ignored, requires an independent GeneralUser GS 2.0.3 beta file
+test bank::tests::reject_empty_preset ... ok
+test bank::tests::shipped_banks ... ok
+test bank::tests::reject_invalid_metadata ... ok
+test cache::tests::rollback_and_pinned_victim ... ok
+test cache::tests::yield_and_cancel_partial_page_chain ... ok
+test decode::tests::complete_and_corrupt_streams ... ok
+test fixtures::exact_onsets ... ok
+test fixtures::hermite_transposition_and_loop ... ok
+test fixtures::expressive_sends_and_tails ... ok
+test fixtures::layers ... ok
+test program::tests::one_bank_only ... ok
+test fixtures::pedal_chords_prediction_and_drain ... ok
+test timeline::tests::boundaries_and_fraction ... ok
+test timeline::tests::original_scores ... ok
+test timeline::tests::reject_bad_scores ... ok
+test timeline::tests::saturate_only_bad_note_velocities ... ok
+test timeline::tests::stable_channels_and_zero_velocity ... ok
+test render::tests::real_stereo_passage ... ok
+
+test result: ok. 18 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.90s
+
+     Running unittests src/lib.rs (target/release/build/midi-sink/be5a4a48439c9a4e/out/midi_sink-be5a4a48439c9a4e)
+
+running 3 tests
+test tests::bounded_reserve_absorbs_consecutive_late_credits ... ok
+test tests::partial_blocks_gain_and_gap_accounting ... ok
+test tests::reuse_discards_partial_frames_ramp_and_meter ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests midi_render
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+▶ loadPosts
+  ✔ sorts newest first and skips drafts and other files (4.683866ms)
+  ✔ renders the body as HTML (1.542553ms)
+  ✔ rejects a file name that is not a slug (1.812346ms)
+✔ loadPosts (12.13896ms)
+▶ loadPages
+  ✔ takes the route from the file name (1.154925ms)
+  ✔ treats a directory that is not there as a site with no extra pages (0.24646ms)
+✔ loadPages (1.538344ms)
+▶ collectTags
+  ✔ counts posts per tag (7.028673ms)
+  ✔ rejects tags that differ only by case (2.985354ms)
+✔ collectTags (10.187195ms)
+▶ renderDjot
+  ✔ escapes text instead of passing markup through (2.202598ms)
+  ✔ turns table alignment into a class, never an inline style (0.939006ms)
+  ✔ keeps the header cell as th (0.360752ms)
+  ✔ groups the header rows apart from the body rows (0.866714ms)
+  ✔ gives a heading an id a fragment and a selector can both carry (1.087632ms)
+  ✔ does not reuse a later heading’s existing ASCII id (0.807964ms)
+  ✔ follows a link that pointed at the heading before it was renamed (0.25646ms)
+  ✔ renders footnotes into the notes section (0.365295ms)
+  ✔ fails the build on an undefined reference (0.443378ms)
+✔ renderDjot (8.052639ms)
+✔ reports progress from published bytes without depending on a Content-Length header (21.516107ms)
+✔ rejects partial, oversized and same-size stale banks before they can be cached (2.105973ms)
+▶ splitFrontmatter
+  ✔ strips the block and keeps the body (0.441003ms)
+  ✔ accepts quoted values and skips comments (0.073667ms)
+  ✔ rejects a file without a leading fence (0.199877ms)
+  ✔ rejects an unclosed block (0.064751ms)
+  ✔ rejects a field that is written twice (0.070083ms)
+  ✔ rejects a line that is not key: value (0.535462ms)
+✔ splitFrontmatter (1.984138ms)
+▶ readPostMeta
+  ✔ reads every field (0.803338ms)
+  ✔ reports a missing field with the file name (0.099001ms)
+  ✔ rejects an unknown key even when it has a special object-property name (0.096626ms)
+  ✔ rejects an impossible date (0.124167ms)
+  ✔ rejects unknown keys (0.069292ms)
+  ✔ rejects a draft value that is not true or false (0.056625ms)
+  ✔ reads draft: true (0.070918ms)
+  ✔ splits tags on both comma styles and trims them (0.081751ms)
+  ✔ rejects duplicate tags (0.054833ms)
+  ✔ keeps a tag that would be a path elsewhere, because it is only text now (0.040708ms)
+✔ readPostMeta (1.718596ms)
+▶ hashId
+  ✔ gives the same answer for the same input (0.524087ms)
+  ✔ gives different answers for different input (0.081334ms)
+  ✔ hashes a name the same way as the bytes of that name (0.07125ms)
+  ✔ is a short lowercase hex string (0.116709ms)
+✔ hashId (1.337385ms)
+▶ route
+  ✔ derives the address and the file from one id (0.120001ms)
+  ✔ follows the prefix it is given (0.072709ms)
+  ✔ stays put when called again (0.37546ms)
+✔ route (0.689213ms)
+▶ assertDistinct
+  ✔ rejects two entries that would write the same file (0.24846ms)
+  ✔ accepts distinct names (0.089626ms)
+✔ assertDistinct (0.441211ms)
+▶ marquee
+  ✔ does not move text that fits or has no space to display (0.323377ms)
+  ✔ holds at the origin, then wraps from edge to edge without another hold (0.530421ms)
+✔ marquee (1.359426ms)
+✔ versions media from the names and bytes actually published (19.616219ms)
+✔ resolves local links against their actual served location (0.931214ms)
+✔ extracts script imports and re-exports without mistaking strings or comments for them (2.904562ms)
+▶ formatDate
+  ✔ writes the date the way a diary does (0.419503ms)
+  ✔ keeps single-digit months and days short (0.064458ms)
+✔ formatDate (0.968924ms)
+▶ page shell
+  ✔ links the stylesheet from the site root (0.434419ms)
+  ✔ renders one entry per configured nav item (0.073625ms)
+  ✔ marks the current nav entry (0.054209ms)
+  ✔ links posts through the route they were given (0.159793ms)
+  ✔ uses the configured footer (0.203627ms)
+  ✔ declares the language (0.193502ms)
+✔ page shell (1.472468ms)
+▶ postPage
+  ✔ escapes the title (0.51392ms)
+  ✔ links the neighbouring posts through their routes (0.899215ms)
+  ✔ links the tags of a post through their routes, with nothing percent-encoded (0.116667ms)
+  ✔ omits the prev/next block for a lone post (0.122751ms)
+✔ postPage (1.809721ms)
+▶ tag pages
+  ✔ marks the tags entry on the index (0.111626ms)
+  ✔ says so when there is no tag at all, instead of an empty list (0.049208ms)
+  ✔ keeps the tags entry marked on a tag page (0.074834ms)
+  ✔ links posts from a tag page (0.069876ms)
+✔ tag pages (0.367211ms)
+▶ pagePage
+  ✔ is canonical at the address it was written to (0.060375ms)
+✔ pagePage (0.089334ms)
+▶ musicPage
+  ✔ renders just the host catalog, including a single replacement (0.165918ms)
+  ✔ offers one shared soundfont choice above distinct tracks, even when titles match (0.113084ms)
+✔ musicPage (0.323002ms)
+▶ aboutPage
+  ✔ keeps the title for the outline and puts the illustration below the contact list (0.094792ms)
+  ✔ keeps the encoded addresses out of the markup (0.030208ms)
+  ✔ marks the about entry in the navigation (0.026417ms)
+✔ aboutPage (0.201668ms)
+▶ empty state
+  ✔ says so instead of rendering an empty list (0.060875ms)
+  ✔ renders the list as a real list (0.055125ms)
+  ✔ wraps the heading element, not just its text (0.101625ms)
+✔ empty state (0.265044ms)
+▶ search page
+  ✔ starts with an empty list, so nothing shows before a query (0.0655ms)
+  ✔ announces the result count, with no second message saying the same thing (0.040584ms)
+✔ search page (0.148584ms)
+▶ pagination
+  ✔ splits a list into pages of the given size (0.388003ms)
+  ✔ keeps one empty page so a bare list still renders (0.028834ms)
+  ✔ renders no navigation when everything fits on one page (0.051417ms)
+  ✔ links to the next and previous page, and back to the first (0.061168ms)
+✔ pagination (0.595879ms)
+▶ accessibility
+  ✔ gives pages without a visible heading a hidden one (0.066209ms)
+  ✔ keeps the list entry marked on a later page of it (0.053542ms)
+  ✔ marks the current page in the navigation (0.035625ms)
+✔ accessibility (0.204543ms)
+▶ feed
+  ✔ links every entry absolutely (0.047625ms)
+  ✔ escapes the title as XML (0.021834ms)
+  ✔ carries the body as escaped html (0.02375ms)
+  ✔ identifies the author on the feed (0.027083ms)
+  ✔ stamps entries with RFC 3339 dates (0.023625ms)
+✔ feed (0.221168ms)
+✔ searches fields independently and treats punctuation as literal (1.111799ms)
+✔ highlights the original characters even with Unicode text and excerpt clipping (0.164585ms)
+✔ links each memo result to the page that contains its anchor (6.112668ms)
+✔ does not start without a published error page (2.411892ms)
+✔ serves only published files, responds to HEAD, and preserves directory URL encoding (33.070521ms)
+ℹ tests 92
+ℹ suites 22
+ℹ pass 92
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1241.864228
+   Vendoring bitflags v2.13.2 (/tmp/midi.F8ILMVTL/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/bitflags-2.13.2) to vendor/bitflags-2.13.2
+   Vendoring byteorder v1.5.1 (/tmp/midi.F8ILMVTL/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/byteorder-1.5.1) to vendor/byteorder-1.5.1
+   Vendoring lewton v0.10.2 (/tmp/midi.F8ILMVTL/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/lewton-0.10.2) to vendor/lewton-0.10.2
+   Vendoring log v0.4.35 (/tmp/midi.F8ILMVTL/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/log-0.4.35) to vendor/log-0.4.35
+   Vendoring midly v0.5.3 (/tmp/midi.F8ILMVTL/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/midly-0.5.3) to vendor/midly-0.5.3
+   Vendoring ogg v0.8.0 (/tmp/midi.F8ILMVTL/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ogg-0.8.0) to vendor/ogg-0.8.0
+   Vendoring oxisynth-chorus v0.1.0 (/tmp/midi.F8ILMVTL/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/oxisynth-chorus-0.1.0) to vendor/oxisynth-chorus-0.1.0
+   Vendoring oxisynth-reverb v0.1.0 (/tmp/midi.F8ILMVTL/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/oxisynth-reverb-0.1.0) to vendor/oxisynth-reverb-0.1.0
+   Vendoring soundfont v0.1.0 (/tmp/midi.F8ILMVTL/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/soundfont-0.1.0) to vendor/soundfont-0.1.0
+   Vendoring tinyvec v1.13.3 (/tmp/midi.F8ILMVTL/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tinyvec-1.13.3) to vendor/tinyvec-1.13.3
+To use vendored sources, add this to your .cargo/config.toml for this project:
+
+   Compiling byteorder v1.5.1
+   Compiling log v0.4.35
+   Compiling oxisynth-chorus v0.1.0
+   Compiling ogg v0.8.0
+   Compiling oxisynth-reverb v0.1.0
+   Compiling soundfont v0.1.0
+   Compiling bitflags v2.13.2
+   Compiling tinyvec v1.13.3
+   Compiling lewton v0.10.2
+   Compiling oxisynth v0.1.0 (/home/cuskiy/Projects/.midi-clean-r2.a2zUaoFg/player/target/relink/oxisynth)
+   Compiling midly v0.5.3
+   Compiling midi-render v0.1.0 (/home/cuskiy/Projects/.midi-clean-r2.a2zUaoFg/player/target/relink/render)
+   Compiling midi-sink v0.1.0 (/home/cuskiy/Projects/.midi-clean-r2.a2zUaoFg/player/target/relink/sink)
+    Finished `release` profile [optimized] target(s) in 3.85s
+
+  target/site/index.js   12.7kb
+  target/site/sink.js     5.6kb
+  target/site/render.js   5.2kb
+
+⚡ Done in 8ms
+  love.dj → /love/
+  tag Djot → /tags/a6da1e2efc/
+  tag pi → /tags/85b42e1702/
+  pi-project-mode.dj → /posts/4f5c368b87/
+  style-test.dj → /posts/4a504926f5/
+built 2 posts into dist/
+
+> blog@0.1.0 verify:output
+> node scripts/verify-output.ts
+
+output ok: 13 pages, 102 files
+index.js: OK
+render.js: OK
+sink.js: OK
+midi_render.wasm: OK
+midi_sink.wasm: OK
+index.d.ts: OK
+protocol.d.ts: OK
+sink.d.ts: OK
+notices.txt: OK
+source.tar.gz: OK

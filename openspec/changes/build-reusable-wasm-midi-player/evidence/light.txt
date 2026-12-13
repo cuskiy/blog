@@ -1,0 +1,30 @@
+161.0.1
+{"width":320,"scrollWidth":320,"columns":1,"scheme":"light","reduce":false,"colors":[[255,255,255,255],[22,22,22,255]],"body":18.1,"buttons":11.28,"minHeight":32.33332824707031,"minWidth":288,"artInsets":[41.600006103515625,41.600006103515625],"banks":2,"tracks":49,"root":"16px","ready":true,"disabled":0,"focus":"BODY","outline":"oklab(0.2 0 1.19209e-8) 3px","visible":false,"playing":false,"wave":null,"animations":0,"scrolling":false,"storage":"salamander","volume":0,"progress":0,"notes":[],"h1":1}
+{"width":1280,"scrollWidth":1280,"columns":4,"scheme":"light","reduce":false,"colors":[[255,255,255,255],[22,22,22,255]],"body":18.1,"buttons":11.28,"minHeight":33.399993896484375,"minWidth":222.39999389648438,"artInsets":[448,448],"banks":2,"tracks":49,"root":"16px","ready":true,"disabled":0,"focus":"BODY","outline":"oklab(0.2 0 1.19209e-8) 3px","visible":false,"playing":false,"wave":null,"animations":0,"scrolling":false,"storage":"salamander","volume":0,"progress":0,"notes":[],"h1":1}
+document focus true
+tab [ true, true, 'oklab(0.7 0 4.17233e-8) solid 2px' ]
+tab [ true, true, 'oklab(0.7 0 4.17233e-8) solid 2px' ]
+tab [ true, true, 'oklab(0.7 0 4.17233e-8) solid 2px' ]
+tab [ true, true, 'oklab(0.7 0 4.17233e-8) solid 2px' ]
+tab [ true, true, 'oklab(0.7 0 4.17233e-8) solid 2px' ]
+tab [ true, true, 'oklab(0.7 0 4.17233e-8) solid 2px' ]
+tab [ true, true, 'oklab(0.7 0 4.17233e-8) solid 2px' ]
+tab [ true, true, 'oklab(0.7 0 4.17233e-8) solid 2px' ]
+tab [ true, true, 'oklab(0.7 0 4.17233e-8) solid 2px' ]
+tab [ true, true, 'oklab(0.7 0 4.17233e-8) solid 2px' ]
+tab [ true, true, 'oklab(0.7 0 4.17233e-8) solid 2px' ]
+tab [ true, true, 'oklab(0.7 0 4.17233e-8) solid 2px' ]
+tabs [
+  '跳到正文',   '苏斯基的博客',
+  '文章',       '随笔',
+  '标签',       '搜索',
+  '音乐',       '友链',
+  '关于',       'musescore',
+  'salamander', 'yuetu.mid'
+]
+{"width":320,"scrollWidth":320,"columns":1,"scheme":"light","reduce":false,"colors":[[255,255,255,255],[22,22,22,255]],"body":18.1,"buttons":11.28,"minHeight":32.33332824707031,"minWidth":288,"artInsets":[41.600006103515625,41.600006103515625],"banks":2,"tracks":49,"root":"16px","ready":true,"disabled":0,"focus":"yuetu.mid","outline":"oklab(0.7 0 4.17233e-8) solid 2px","visible":true,"playing":false,"wave":null,"animations":0,"scrolling":false,"storage":"salamander","volume":0,"progress":0,"notes":[],"h1":1}
+[Exception... "File error: No device space"  nsresult: "0x80520010 (NS_ERROR_FILE_NO_DEVICE_SPACE)"  location: "<unknown>"  data: no]
+{"width":320,"scrollWidth":320,"columns":1,"scheme":"light","reduce":false,"colors":[[255,255,255,255],[22,22,22,255]],"body":18.1,"buttons":11.28,"minHeight":32.33332824707031,"minWidth":288,"artInsets":[41.600006103515625,41.600006103515625],"banks":2,"tracks":49,"root":"16px","ready":true,"disabled":0,"focus":"yuetu.mid","outline":"oklab(0.7 0 4.17233e-8) solid 2px","visible":true,"playing":true,"current":"yuetu.mid","wave":"running","animations":2,"scrolling":false,"storage":"salamander","volume":0,"progress":0,"notes":[],"h1":1}
+{"width":320,"scrollWidth":320,"columns":1,"scheme":"light","reduce":false,"colors":[[255,255,255,255],[22,22,22,255]],"body":18.1,"buttons":11.28,"minHeight":32.33332824707031,"minWidth":288,"artInsets":[41.600006103515625,41.600006103515625],"banks":2,"tracks":49,"root":"16px","ready":true,"disabled":0,"focus":"yuetu.mid","outline":"oklab(0.7 0 4.17233e-8) solid 2px","visible":true,"playing":false,"current":"yuetu.mid","wave":"paused","animations":1,"scrolling":false,"storage":"salamander","volume":0,"progress":0,"notes":[],"h1":1}
+{"width":1280,"scrollWidth":1280,"columns":4,"scheme":"light","reduce":false,"colors":[[255,255,255,255],[22,22,22,255]],"body":18.1,"buttons":11.28,"minHeight":33.399993896484375,"minWidth":222.39999389648438,"artInsets":[448,448],"banks":2,"tracks":49,"root":"16px","ready":true,"disabled":0,"focus":"mysteryoflove.mid","outline":"oklab(0.7 0 4.17233e-8) solid 2px","visible":true,"playing":true,"current":"mysteryoflove.mid","wave":"running","animations":3,"scrolling":true,"storage":"salamander","volume":0,"progress":0,"notes":[],"h1":1}
+pointer glassmoon.mid

@@ -1,0 +1,15 @@
+161.0.1
+[
+  'activation',
+  'activation rollback boundary',
+  'activation before fetch',
+  'retry',
+  'processor failure once',
+  'timeout',
+  'timeout reclaimed',
+  'late callbacks ignored',
+  'output',
+  'command failure not double reported',
+  'idempotent',
+  'all released'
+]

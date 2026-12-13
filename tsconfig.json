@@ -22,5 +22,5 @@
     "skipLibCheck": true
   },
   "include": ["src/**/*.ts", "test/**/*.ts", "scripts/**/*.ts"],
-  "exclude": ["src/client", "src/worker"]
+  "exclude": ["src/client", "src/worker", "scripts/sampler"]
 }

@@ -1,0 +1,60 @@
+161.0.1
+active musescore {
+  bank: 'musescore',
+  file: 'faded-bk.mid',
+  playing: true,
+  busy: 0,
+  status: [],
+  note: '',
+  pref: 'musescore',
+  trace: [
+    'context',
+    'worker /assets/js/B6ZXGYBW.js',
+    'terminate',
+    'worker /assets/player/e266e52dfe/render.js',
+    'node',
+    'playing'
+  ],
+  contexts: [ 'running' ],
+  peak: 0.026285886764526367
+}
+hidden musescore 37096
+result {"font":"musescore","hiddenMs":159000,"hiddenReadings":317,"hiddenFrames":7604224,"states":["running"],"ends":1,"first":[627,"visible","running","playing",0,null,0,0],"last":[225516,"visible","running","ended",10774656,11776,0,0],"peak":0.5031657218933105}
+[Exception... "File error: No device space"  nsresult: "0x80520010 (NS_ERROR_FILE_NO_DEVICE_SPACE)"  location: "<unknown>"  data: no]
+active salamander {
+  bank: 'salamander',
+  file: 'faded-bk.mid',
+  playing: true,
+  busy: 0,
+  status: [],
+  note: '音源未能保存，刷新或离线后可能无法播放。请检查浏览器存储空间。',
+  pref: 'salamander',
+  trace: [
+    'context',
+    'worker /assets/js/B6ZXGYBW.js',
+    'terminate',
+    'worker /assets/player/e266e52dfe/render.js',
+    'node',
+    'playing',
+    'disconnect',
+    'ended',
+    'terminate',
+    'close',
+    'context',
+    'worker /assets/js/B6ZXGYBW.js',
+    'terminate',
+    'worker /assets/player/e266e52dfe/render.js',
+    'node',
+    'playing'
+  ],
+  contexts: [ 'closed', 'running' ],
+  peak: 0.1331108808517456,
+  stats: {
+    underruns: 0,
+    missingFrames: 0,
+    minimumQueuedFrames: 11776,
+    playedFrames: 10756608
+  }
+}
+hidden salamander 263183
+result {"font":"salamander","hiddenMs":158834,"hiddenReadings":317,"hiddenFrames":7604224,"states":["running"],"ends":1,"first":[226942,"visible","running","playing",0,null,0,0],"last":[450494,"visible","running","ended",10730368,17408,0,0],"peak":0.6101793646812439}

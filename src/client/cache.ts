@@ -1,6 +1,9 @@
-// Both the cache namespace and request URLs follow the published media bytes.
-declare const __MEDIA_VERSION__: string;
+// SoundFonts outlive player and playlist updates. Only a change to the bank
+// itself should require downloading it again.
+export const fontCache = "blog-soundfonts";
 
-export const dataCachePrefix = "blog-data-";
-export const dataCache = `${dataCachePrefix}${__MEDIA_VERSION__}`;
-export const mediaQuery = `?v=${__MEDIA_VERSION__}`;
+export type FontMessage =
+  | { type: "progress"; percent: number }
+  | { type: "preparing" }
+  | { type: "ready"; bytes: ArrayBuffer; saved: boolean }
+  | { type: "error"; message: string };

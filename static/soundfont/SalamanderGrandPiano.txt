@@ -1,0 +1,11 @@
+Yamaha C5 recorded by Alexander Holm. SF2 adaptation by Roberto for FreePats,
+version V3+20200602. Licensed under Creative Commons Attribution 3.0:
+https://creativecommons.org/licenses/by/3.0/
+Source: https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html#SalamanderGrandPiano
+Archive: SalamanderGrandPiano-SF2-V3+20200602.tar.xz
+
+Cuskiy converted the FreePats SF2 to SF3 for web playback. Each of the 960
+mono sample streams was encoded with libsndfile 1.2.2 / libvorbis 1.3.7
+at VBR quality 0.4 and packaged with SpessaSynth Core 4.4.9. The stereo
+pairs, 48 kHz rate and 16 velocity layers are preserved. The FreePats SF2
+does not include the original SFZ's pedal, hammer and string release sounds.

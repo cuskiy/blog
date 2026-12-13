@@ -1,0 +1,25 @@
+gaps + stale + partial {
+  underruns: 2,
+  missingFrames: 121,
+  minimumQueuedFrames: 0,
+  playedFrames: 3119
+}
+queue, pause and gain {
+  underruns: 0,
+  missingFrames: 0,
+  minimumQueuedFrames: 1024,
+  playedFrames: 3072
+}
+short track {
+  underruns: 0,
+  missingFrames: 0,
+  minimumQueuedFrames: null,
+  playedFrames: 33
+}
+bounded credits 152
+partial pause and in-flight EOF {
+  underruns: 0,
+  missingFrames: 0,
+  minimumQueuedFrames: 19111,
+  playedFrames: 76856
+}

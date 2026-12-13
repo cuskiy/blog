@@ -8,21 +8,17 @@
     "node": ">=24"
   },
   "scripts": {
-    "code": "npm run fmt:check && npm run lint && npm run lint:css && npm run typecheck",
-    "build": "npm run code && node src/cli.ts build",
-    "serve": "npm run code && node src/cli.ts serve",
+    "code:web": "npm run fmt:check && npm run lint && npm run lint:css && npm run typecheck",
     "fmt": "prettier --write .",
     "fmt:check": "prettier --check .",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p src/client && tsc --noEmit -p src/worker",
-    "test": "node --test \"test/**/*.test.ts\"",
-    "check": "npm run code && npm test && node src/cli.ts build && npm run verify:output",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p src/client && tsc --noEmit -p src/worker && tsc --noEmit -p player/web && tsc --noEmit -p player/web/worker && tsc --noEmit -p player/example && tsc --noEmit -p scripts/sampler",
+    "test:web": "node --test \"test/**/*.test.ts\"",
     "verify:output": "node scripts/verify-output.ts",
     "lint:css": "stylelint \"src/assets/*.css\""
   },
   "dependencies": {
-    "@djot/djot": "^0.3.2",
-    "spessasynth_lib": "^4.4.7"
+    "@djot/djot": "^0.3.2"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -1,0 +1,59 @@
+161.0.1
+active musescore {
+  bank: 'musescore',
+  file: 'faded-bk.mid',
+  playing: true,
+  busy: 0,
+  status: [],
+  note: '',
+  pref: 'musescore',
+  trace: [
+    'context',
+    'worker /assets/js/B6ZXGYBW.js',
+    'terminate',
+    'worker /assets/player/607a1c213b/render.js',
+    'node',
+    'playing'
+  ],
+  contexts: [ 'running' ],
+  peak: 0.027662040665745735
+}
+hidden musescore 36783
+result {"font":"musescore","hiddenMs":159098,"hiddenReadings":317,"hiddenFrames":7604224,"states":["running"],"ends":1,"first":[631,"visible","running","playing",0,null,0,0],"last":[225186,"visible","running","ended",10774656,30720,0,0],"peak":0.5031657218933105}
+active salamander {
+  bank: 'salamander',
+  file: 'faded-bk.mid',
+  playing: true,
+  busy: 0,
+  status: [],
+  note: '',
+  pref: 'salamander',
+  trace: [
+    'context',
+    'worker /assets/js/B6ZXGYBW.js',
+    'terminate',
+    'worker /assets/player/607a1c213b/render.js',
+    'node',
+    'playing',
+    'disconnect',
+    'ended',
+    'terminate',
+    'close',
+    'context',
+    'worker /assets/js/B6ZXGYBW.js',
+    'terminate',
+    'worker /assets/player/607a1c213b/render.js',
+    'node',
+    'playing'
+  ],
+  contexts: [ 'closed', 'running' ],
+  peak: 0.0007145720301195979,
+  stats: {
+    underruns: 0,
+    missingFrames: 0,
+    minimumQueuedFrames: 30720,
+    playedFrames: 10756608
+  }
+}
+hidden salamander 262957
+result {"font":"salamander","hiddenMs":158863,"hiddenReadings":317,"hiddenFrames":7604224,"states":["running"],"ends":1,"first":[226479,"visible","running","playing",0,null,0,0],"last":[450273,"visible","running","ended",10730368,29696,0,0],"peak":0.6101793646812439}

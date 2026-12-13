@@ -1,0 +1,15 @@
+[package]
+name = "midi-render"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib","rlib"]
+
+[dependencies]
+midly = { version = "=0.5.3", default-features = false, features = ["std", "strict"] }
+soundfont = "=0.1.0"
+lewton = "=0.10.2"
+biquad = "=0.6.0"
+freeverb = "=0.2.0"

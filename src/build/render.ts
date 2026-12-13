@@ -46,7 +46,7 @@ export async function render(
   await emit("feed.xml", feed(posts));
   await emit("manifest.webmanifest", JSON.stringify(manifest(assets), null, 2));
   await emit("404.html", notFoundPage(assets));
-  const aboutArt = raw(await readFile(join(root, "cuskiy-line-art.svg"), "utf8"));
+  const aboutArt = raw(await readFile(join(root, "src/assets/about/lineart.svg"), "utf8"));
   await emit(indexFile(routes.about), aboutPage(assets, aboutArt));
   await emit(indexFile(routes.links), linksPage(assets));
   await emit(indexFile(routes.tags), tagIndexPage(tags, assets));

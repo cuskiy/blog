@@ -1,0 +1,36 @@
+161.0.1
+start [
+  true,
+  [ 16862, 0 ],
+  'playing',
+  [ [ 'preparing', 161 ], [ 'playing', 334 ] ],
+  [],
+  {
+    underruns: 0,
+    missingFrames: 0,
+    minimumQueuedFrames: null,
+    playedFrames: 0,
+    peakDecodedBytes: 0,
+    peakPinnedBytes: 0,
+    wasmBytes: 660471808,
+    cacheHits: 0,
+    cacheMisses: 0,
+    discarded: 0,
+    saturatedVelocities: 77,
+    longestRenderMs: 0,
+    longestPredictionMs: 0
+  }
+]
+{
+  results: [
+    [ 10, [Array], 'playing', 512 ],
+    [ 32, [Array], 'playing', 10240 ],
+    [ 75, [Array], 'playing', 19968 ],
+    [ 120, [Array], 'playing', 29696 ],
+    [ 215, [Array], 'playing', 39424 ],
+    [ 0, [Array], 'playing', 49152 ],
+    [ 2, [Array], 'playing', 58880 ]
+  ],
+  pair: [ 'AbortError', null ],
+  elapsed: 2178
+}

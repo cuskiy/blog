@@ -1,0 +1,37 @@
+All matched files use Prettier code style!
+test bank::tests::independent_bank ... ignored, requires an independent GeneralUser GS 2.0.3 beta file
+test result: ok. 18 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.60s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  ✔ renders just the host catalog, including a single replacement (0.442129ms)
+ℹ tests 92
+ℹ pass 92
+output ok: 13 pages, 102 files
+midi_render.wasm: OK
+midi_sink.wasm: OK
+test bank::tests::independent_bank ... ok
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.57s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+e63b8bfea7940a01ec53d67fde362caa82331ed0e39d423b17b44e2529155b27  target/wasm32-unknown-unknown/release/midi_render.wasm
+84d2962983055f57a3772f4db93cbb2fa11380191fb93f63dd0e631e79137bdd  target/wasm32-unknown-unknown/release/midi_sink.wasm
+973d30250be3437eb1b55fc689a1f9ede4eb2272ec79c94aa527139f1206087c  target/site/index.d.ts
+a5e7415050d97624f4ca4ba53418bbdb3afff6744c6ffb8d1c261b892e26f1c4  target/site/index.js
+f57f3e667f1265bc3f344fa6ebbb18f1cc252bfd5534c46bb4b124bd969de0e1  target/site/protocol.d.ts
+289ad647cc155f7e1c842cbec27c6456447cf2bafb0e60fac164ce4e93a05fde  target/site/render.js
+8e609bb71c20b858c77f0e9f90bb1319db8477b13f9f965f1a1e18524bf50881  target/site/sink.d.ts
+956e50d5caa756607a60e1eec909359ca418b0a4893d6a65f3c7ca6073f1b71a  target/site/sink.js
+patching file src/core/midi.rs
+patching file src/core/mod.rs
+patching file src/core/soundfont/instrument.rs
+patching file src/core/soundfont/mod.rs
+patching file src/core/soundfont/preset.rs
+patching file src/core/soundfont/sample.rs
+patching file src/core/voice_pool/mod.rs
+patching file src/core/voice_pool/voice/dsp_float.rs
+patching file src/core/voice_pool/voice/mod.rs
+patching file src/core/write/mod.rs
+patching file src/lib.rs
+123dffcd33d56c83145a3b76eebbe2e35c0599166307fabd5f9b6f9341fa712a  target/wasm32-unknown-unknown/release/midi_render.wasm
+84d2962983055f57a3772f4db93cbb2fa11380191fb93f63dd0e631e79137bdd  target/wasm32-unknown-unknown/release/midi_sink.wasm
+{ frames: 196608, peak: 0.08715379238128662, maxError: 0 }

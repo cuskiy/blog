@@ -1,0 +1,48 @@
+161.0.1
+{
+  short: {
+    underruns: 0,
+    missingFrames: 0,
+    minimumQueuedFrames: 44544,
+    playedFrames: 72192,
+    peakDecodedBytes: 1048576,
+    peakPinnedBytes: 0,
+    wasmBytes: 660471808,
+    cacheHits: 0,
+    cacheMisses: 0,
+    discarded: 0,
+    saturatedVelocities: 77,
+    longestRenderMs: 1,
+    longestPredictionMs: 3
+  },
+  long: {
+    underruns: 1,
+    missingFrames: 15872,
+    minimumQueuedFrames: 0,
+    playedFrames: 192512,
+    peakDecodedBytes: 1572864,
+    peakPinnedBytes: 1048576,
+    wasmBytes: 660471808,
+    cacheHits: 10,
+    cacheMisses: 0,
+    discarded: 0,
+    saturatedVelocities: 77,
+    longestRenderMs: 1,
+    longestPredictionMs: 3
+  },
+  recovered: {
+    underruns: 1,
+    missingFrames: 15872,
+    minimumQueuedFrames: 0,
+    playedFrames: 240640,
+    peakDecodedBytes: 1572864,
+    peakPinnedBytes: 1572864,
+    wasmBytes: 660471808,
+    cacheHits: 14,
+    cacheMisses: 0,
+    discarded: 0,
+    saturatedVelocities: 77,
+    longestRenderMs: 1,
+    longestPredictionMs: 3
+  }
+}

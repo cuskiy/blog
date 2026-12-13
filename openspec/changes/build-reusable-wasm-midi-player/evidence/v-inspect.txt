@@ -1,0 +1,21 @@
+vscalar/midi_render.wasm 422120
+v128 
+vscalar/midi_sink.wasm 19569
+v128 
+vsimd/midi_render.wasm 426053
+v128 1207
+f32x4.mul 27
+f32x4.gt 4
+f32x4.extract_lane 36
+f32x4.div 2
+f32x4.convert_i32x4_s 1
+f32x4.lt 1
+f32x4.abs 1
+f32x4.add 17
+f32x4.sub 3
+f32x4.splat 21
+f32x4.replace_lane 47
+vsimd/midi_sink.wasm 19777
+v128 55
+f32x4.mul 6
+f32x4.splat 2

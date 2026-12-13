@@ -1,0 +1,6 @@
+   Compiling oxisynth v0.1.0 (/home/cuskiy/Projects/blog/player/target/accept/relink-r2/oxisynth)
+   Compiling midi-render v0.1.0 (/home/cuskiy/Projects/blog/player/target/accept/relink-r2/render)
+    Finished `release` profile [optimized] target(s) in 2.64s
+fa2d18bbcb7340e9de4861f1890918384c8c95f85c154e0c826c7fcd23a0a4e0  target/wasm32-unknown-unknown/release/midi_render.wasm
+8628f474df7f1005fd2436f8fd1f4811636df218220735293a9416cde3592230  target/wasm32-unknown-unknown/release/midi_sink.wasm
+{ frames: 196608, peak: 0.08715379238128662, maxError: 0 }

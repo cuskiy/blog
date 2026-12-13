@@ -1,0 +1,38 @@
+0midi-render v0.1.0
+1lewton feature "default"
+2lewton v0.10.2
+3byteorder feature "default"
+4byteorder v1.5.1
+4byteorder feature "std"
+5byteorder v1.5.1
+3ogg feature "default"
+4ogg v0.8.0
+5byteorder feature "default"
+3tinyvec feature "alloc"
+4tinyvec v1.13.3
+3tinyvec feature "default"
+4tinyvec v1.13.3
+2lewton feature "ogg"
+3lewton v0.10.2
+1midly feature "std"
+2midly v0.5.3
+2midly feature "alloc"
+3midly v0.5.3
+1midly feature "strict"
+2midly v0.5.3
+1oxisynth feature "default"
+2oxisynth v0.1.0
+3bitflags feature "default"
+4bitflags v2.13.2
+3log feature "default"
+4log v0.4.35
+3oxisynth-chorus feature "default"
+4oxisynth-chorus v0.1.0
+5log feature "default"
+3oxisynth-reverb feature "default"
+4oxisynth-reverb v0.1.0
+3soundfont feature "default"
+4soundfont v0.1.0
+1soundfont feature "default"
+
+0midi-sink v0.1.0

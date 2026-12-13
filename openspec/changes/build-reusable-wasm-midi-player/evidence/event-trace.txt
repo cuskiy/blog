@@ -1,0 +1,68 @@
+MATCH 57.mid 4177 0.000000
+MATCH bird.mid 1982 0.000000
+MATCH call-of-silent.mid 1462 0.500000
+MATCH canon.mid 4533 0.997333
+MATCH chongerfei.mid 695 0.990400
+MATCH clannad-1.mid 785 0.995000
+MATCH clannad-2.mid 3920 0.997400
+MATCH daylight.mid 2642 0.980000
+MATCH down.mid 6364 0.960000
+MATCH duvet.mid 2335 0.992000
+MATCH experience.mid 10118 0.997500
+MATCH faded-bk.mid 96467 0.999500
+MATCH faded.mid 4317 0.000000
+MATCH fakelove.mid 4944 0.500000
+MATCH far-away-from-home.mid 4058 0.998500
+MATCH farewell-old.mid 1432 0.995800
+MATCH farewell.mid 3283 0.000000
+MATCH faster-than-light.mid 1854 0.992000
+MATCH flies.mid 4050 0.994300
+MATCH glassmoon.mid 2313 0.000000
+MATCH haggstorm.mid 3749 0.997200
+MATCH happybirthday.mid 105 0.500000
+MATCH hells.mid 1748 0.500000
+MATCH hesapirate.mid 2836 0.000000
+MATCH hometown.mid 14204 0.995000
+MATCH last-reunion.mid 868 0.500000
+MATCH last-summer.mid 1272 0.992000
+MATCH leave-you.mid 3404 0.500000
+MATCH lifeline.mid 5600 0.000000
+MATCH lowrance.mid 5884 0.500000
+MATCH luvsic.mid 1108 0.500000
+MATCH minecraft.mid 1321 0.998500
+MATCH mysteryoflove.mid 4414 0.000000
+MATCH ost.mid 1293 0.000000
+MATCH promise.mid 7430 0.999200
+MATCH qingshixiang.mid 3024 0.000000
+MATCH rain.mid 1550 0.999800
+MATCH rainyheart.mid 2961 0.000000
+MATCH sacred-plays-secret-place.mid 3457 0.000000
+MATCH shuiyueling.mid 2694 0.996000
+MATCH sibie.mid 2998 0.500000
+MATCH silent-afternoon.mid 1045 0.996800
+MATCH stay-with-me.mid 1770 0.000000
+MATCH take-me-hand.mid 2970 0.000000
+MATCH the-day-you-went-away.mid 3190 0.999900
+MATCH the-right-path.mid 2949 0.960000
+MATCH thesoundofsilence.mid 1237 0.993600
+MATCH three.mid 4147 0.998650
+MATCH yuetu.mid 3518 0.000000
+MATCH quality.mid 97 0.000000
+{
+  events: 254574,
+  mismatch: 0,
+  changed: 0,
+  good: 50,
+  maxFrame: 0.9998999998206273,
+  totSys: 3,
+  high: 77,
+  groups: {
+    '8': 82904,
+    '9': 82191,
+    '10': 1,
+    '11': 85181,
+    '12': 1549,
+    '13': 1,
+    '14': 2747
+  }
+}

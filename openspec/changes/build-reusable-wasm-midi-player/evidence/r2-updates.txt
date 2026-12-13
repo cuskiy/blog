@@ -1,0 +1,107 @@
+161.0.1
+stage B partial redundant {
+  changes: 0,
+  caches: [
+    'blog-music-07ad0245f1',
+    'blog-soundfonts',
+    'blog-data-9876543210'
+  ],
+  page: '/assets/player/f48839ada2/notices.txt',
+  current: '/assets/player/f48839ada2/notices.txt'
+}
+stage B mixed redundant {
+  changes: 0,
+  caches: [
+    'blog-music-07ad0245f1',
+    'blog-soundfonts',
+    'blog-data-9876543210'
+  ],
+  page: '/assets/player/f48839ada2/notices.txt',
+  current: '/assets/player/f48839ada2/notices.txt'
+}
+stage B  activated {
+  changes: 1,
+  caches: [
+    'blog-music-07ad0245f1',
+    'blog-soundfonts',
+    'blog-data-9876543210',
+    'blog-music-76f3c74141'
+  ],
+  page: '/assets/player/f48839ada2/notices.txt',
+  current: '/assets/player/385fb4cd2c/notices.txt'
+}
+new tab /assets/player/385fb4cd2c/notices.txt
+stage C  activated {
+  changes: 2,
+  caches: [
+    'blog-music-07ad0245f1',
+    'blog-soundfonts',
+    'blog-data-9876543210',
+    'blog-music-76f3c74141',
+    'blog-music-aa0316b620'
+  ],
+  page: '/assets/player/f48839ada2/notices.txt',
+  current: '/assets/player/385fb4cd2c/notices.txt'
+}
+live 24064 {
+  bank: 'musescore',
+  file: 'faded-bk.mid',
+  playing: true,
+  busy: 0,
+  status: [],
+  note: '',
+  pref: 'musescore',
+  trace: [
+    'context',
+    'worker /assets/js/B6ZXGYBW.js',
+    'terminate',
+    'worker /assets/player/f48839ada2/render.js',
+    'node',
+    'playing'
+  ],
+  contexts: [ 'running' ],
+  peak: 0.07547697424888611,
+  stats: {
+    underruns: 0,
+    missingFrames: 0,
+    minimumQueuedFrames: 28160,
+    playedFrames: 288768
+  }
+}
+offline matching WASM [
+  [ '/assets/player/f48839ada2', 200, 428676 ],
+  [ '/assets/player/385fb4cd2c', 200, 428676 ],
+  [ '/assets/player/385fb4cd2c', 200, 428676 ]
+]
+old page fresh renderer {"bank":"salamander","file":"faded-bk.mid","playing":true,"busy":0,"status":[],"note":"","pref":"salamander","trace":["context","worker /assets/js/B6ZXGYBW.js","terminate","worker /assets/player/f48839ada2/render.js","node","playing","disconnect","terminate","worker /assets/js/B6ZXGYBW.js","terminate","worker /assets/player/f48839ada2/render.js","bound","node","playing"],"contexts":["running"],"peak":0.11266670376062393,"stats":{"underruns":0,"missingFrames":0,"minimumQueuedFrames":28160,"playedFrames":288768}}
+pre-replacement [
+  'http://127.0.0.1:39423/assets/soundfont/SalamanderGrandPiano.sf3?v=d914f8327993d23c22786862a556c666ca7d2e5451d288b29901332df8860539',
+  'http://127.0.0.1:39423/assets/soundfont/MuseScore_General.sf3?v=5b85b6c2c61d10b2b91cddd41efcce7b25cd31c8271d511c73afafbef20b6fa3'
+]
+failed replacement [
+  'http://127.0.0.1:39423/assets/soundfont/SalamanderGrandPiano.sf3?v=d914f8327993d23c22786862a556c666ca7d2e5451d288b29901332df8860539',
+  'http://127.0.0.1:39423/assets/soundfont/MuseScore_General.sf3?v=5b85b6c2c61d10b2b91cddd41efcce7b25cd31c8271d511c73afafbef20b6fa3'
+]
+committed [
+  'http://127.0.0.1:39423/assets/soundfont/SalamanderGrandPiano.sf3?v=d914f8327993d23c22786862a556c666ca7d2e5451d288b29901332df8860539',
+  'http://127.0.0.1:39423/assets/soundfont/MuseScore_General.sf3?v=6a3e362d2737a8d6b1e4edf2a301c66db7b9dba8e42bca26fb913f32c6d6d0f1'
+]
+network banks [
+  {
+    time: 1797125177231,
+    version: 'C',
+    fault: 'corrupt',
+    path: '/assets/soundfont/MuseScore_General.sf3',
+    request: '/assets/soundfont/MuseScore_General.sf3?v=6a3e362d2737a8d6b1e4edf2a301c66db7b9dba8e42bca26fb913f32c6d6d0f1',
+    method: 'GET'
+  },
+  {
+    time: 1797125177415,
+    version: 'C',
+    fault: '',
+    path: '/assets/soundfont/MuseScore_General.sf3',
+    request: '/assets/soundfont/MuseScore_General.sf3?v=6a3e362d2737a8d6b1e4edf2a301c66db7b9dba8e42bca26fb913f32c6d6d0f1',
+    method: 'GET'
+  }
+]
+all updates passed

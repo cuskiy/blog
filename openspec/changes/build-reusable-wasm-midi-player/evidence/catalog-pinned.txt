@@ -1,0 +1,54 @@
+161.0.1
+{
+  results: [
+    {
+      file: 'full.sf3',
+      peak: 0.010658226907253265,
+      state: 'playing',
+      gaps: 0,
+      unchanged: true
+    },
+    {
+      file: 'grand.sf3',
+      peak: 0.01162886992096901,
+      state: 'playing',
+      gaps: 0,
+      unchanged: true
+    },
+    {
+      file: 'other.sf3',
+      peak: 0.021901622414588928,
+      state: 'playing',
+      gaps: 0,
+      unchanged: true
+    },
+    {
+      file: 'other.sf3',
+      peak: 0.021901622414588928,
+      state: 'playing',
+      gaps: 0,
+      unchanged: true
+    }
+  ],
+  source: '81fe43feeced0852f0d7414cf9e9ed55658fbe2fbeb76316540af87b39c3382a',
+  before: [
+    'a5e7415050d97624f4ca4ba53418bbdb3afff6744c6ffb8d1c261b892e26f1c4',
+    '289ad647cc155f7e1c842cbec27c6456447cf2bafb0e60fac164ce4e93a05fde',
+    '956e50d5caa756607a60e1eec909359ca418b0a4893d6a65f3c7ca6073f1b71a',
+    'e63b8bfea7940a01ec53d67fde362caa82331ed0e39d423b17b44e2529155b27',
+    '84d2962983055f57a3772f4db93cbb2fa11380191fb93f63dd0e631e79137bdd'
+  ],
+  paths: [
+    '/lab/demo.js',
+    '/lab/player/index.js',
+    '/lab/test.mid',
+    '/lab/other.sf3',
+    '/lab/player/sink.js',
+    '/lab/player/midi_render.wasm',
+    '/lab/player/render.js',
+    '/lab/player/midi_sink.wasm',
+    '/lab/full.sf3',
+    '/lab/grand.sf3'
+  ],
+  errors: []
+}

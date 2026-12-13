@@ -1,0 +1,51 @@
+
+> blog@0.1.0 rust:check
+> cd player && sh prepare.sh && cargo fmt --all --check && cargo check --locked --workspace --all-targets
+
+    Checking midi-sink v0.1.0 (/home/cuskiy/Projects/blog/player/sink)
+    Checking oxisynth v0.1.0 (/home/cuskiy/Projects/blog/player/oxisynth)
+    Checking midi-render v0.1.0 (/home/cuskiy/Projects/blog/player/render)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.57s
+   Compiling midi-sink v0.1.0 (/home/cuskiy/Projects/blog/player/sink)
+   Compiling oxisynth v0.1.0 (/home/cuskiy/Projects/blog/player/oxisynth)
+   Compiling midi-render v0.1.0 (/home/cuskiy/Projects/blog/player/render)
+    Finished `release` profile [optimized] target(s) in 7.31s
+     Running unittests src/lib.rs (target/release/build/midi-render/739626a9bd238625/out/midi_render-739626a9bd238625)
+
+running 19 tests
+test bank::tests::independent_bank ... ok
+test cache::tests::rollback_and_pinned_victim ... ok
+test decode::tests::complete_and_corrupt_streams ... ok
+test fixtures::hermite_transposition_and_loop ... ok
+test fixtures::exact_onsets ... ok
+test bank::tests::reject_empty_preset ... ok
+test fixtures::expressive_sends_and_tails ... ok
+test bank::tests::shipped_banks ... ok
+test cache::tests::yield_and_cancel_partial_page_chain ... ok
+test timeline::tests::boundaries_and_fraction ... ok
+test timeline::tests::saturate_only_bad_note_velocities ... ok
+test fixtures::layers ... ok
+test timeline::tests::stable_channels_and_zero_velocity ... ok
+test timeline::tests::reject_bad_scores ... ok
+test bank::tests::reject_invalid_metadata ... ok
+test timeline::tests::original_scores ... ok
+test program::tests::one_bank_only ... ok
+test fixtures::pedal_chords_prediction_and_drain ... ok
+test render::tests::real_stereo_passage ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.00s
+
+     Running unittests src/lib.rs (target/release/build/midi-sink/be5a4a48439c9a4e/out/midi_sink-be5a4a48439c9a4e)
+
+running 2 tests
+test tests::partial_blocks_gain_and_gap_accounting ... ok
+test tests::bounded_reserve_absorbs_consecutive_late_credits ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests midi_render
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

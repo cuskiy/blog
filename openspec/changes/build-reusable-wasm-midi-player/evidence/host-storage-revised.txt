@@ -1,0 +1,16 @@
+161.0.1
+quota {"bank":"musescore","file":"faded-bk.mid","playing":true,"busy":0,"status":[],"note":"音源未能保存，刷新或离线后可能无法播放。请检查浏览器存储空间。","pref":"musescore","trace":["context","worker /quota.js","terminate","worker /assets/player/607a1c213b/render.js","node","playing"],"contexts":["running"],"peak":0.027662040665745735}
+legacy http://127.0.0.1:39423/assets/soundfont/MuseScore_General.sf3?v=5b85b6c2c61d10b2b91cddd41efcce7b25cd31c8271d511c73afafbef20b6fa3
+repaired {"bank":"musescore","playing":false,"busy":0,"status":[],"note":"","pref":"musescore","trace":["context","worker /assets/js/B6ZXGYBW.js","terminate","worker /assets/player/607a1c213b/render.js"],"contexts":["running"],"peak":0}
+tab1 {"bank":"musescore","playing":false,"busy":0,"status":[],"note":"","pref":"musescore","trace":["context","worker /assets/js/B6ZXGYBW.js","terminate","worker /assets/player/607a1c213b/render.js"],"contexts":["running"],"peak":0}
+second tab status 
+shared [
+  {
+    time: 1797122724651,
+    version: 'A',
+    fault: '',
+    path: '/assets/soundfont/MuseScore_General.sf3',
+    request: '/assets/soundfont/MuseScore_General.sf3?v=5b85b6c2c61d10b2b91cddd41efcce7b25cd31c8271d511c73afafbef20b6fa3',
+    method: 'GET'
+  }
+]

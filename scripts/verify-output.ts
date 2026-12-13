@@ -1,15 +1,17 @@
+import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 import { decodeHTML } from "entities";
 import { transform } from "esbuild";
 
 import { searchIndexUrl } from "../src/lib/assets.ts";
 import { site } from "../src/lib/config.ts";
+import { hashId } from "../src/lib/ids.ts";
 import { readSearchEntries } from "../src/lib/search-data.ts";
 import { moduleSpecifiers, publishedReference } from "./published-references.ts";
 
-const dist = "dist";
+const dist = resolve(process.argv[2] ?? "dist");
 const failures: string[] = [];
 
 function fail(where: string, message: string): void {
@@ -23,8 +25,10 @@ async function walk(dir: string): Promise<string[]> {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) {
       paths.push(...(await walk(path)));
-    } else {
+    } else if (entry.isFile()) {
       paths.push(path);
+    } else {
+      throw new Error(`${path}: expected a regular file or directory`);
     }
   }
   return paths;
@@ -138,7 +142,40 @@ function checkCanonical(page: string, html: string): void {
   }
 }
 
+async function checkPlayer(): Promise<void> {
+  const base = join(dist, "assets/player");
+  const paths = await readdir(base);
+  const [name] = paths;
+  if (paths.length !== 1 || !name) throw new Error("Expected one standalone player release");
+  const root = join(base, name);
+  const manifest = await readFile(join(root, "SHA256SUMS"), "utf8");
+  if (hashId(manifest) !== name) fail(root, "stale player identity");
+  const files = [
+    "index.js",
+    "render.js",
+    "sink.js",
+    "midi_render.wasm",
+    "midi_sink.wasm",
+    "index.d.ts",
+    "protocol.d.ts",
+    "sink.d.ts",
+    "notices.txt",
+    "source.tar.gz",
+  ];
+  const entries = manifest.trimEnd().split("\n");
+  if (entries.length !== files.length || (await readdir(root)).length !== files.length + 1) {
+    fail(root, "Unexpected standalone player inventory");
+  }
+  const sums = new Set(entries);
+  for (const file of files) {
+    const data = await readFile(join(root, file));
+    const digest = createHash("sha256").update(data).digest("hex");
+    if (!data.length || !sums.has(`${digest}  ${file}`)) fail(root, `Missing or invalid companion: ${file}`);
+  }
+}
+
 async function main(): Promise<void> {
+  await checkPlayer();
   const paths = await walk(dist);
   const files = new Set(paths.map((path) => path.slice(dist.length + 1)));
   const html = paths.filter((path) => path.endsWith(".html"));
@@ -238,12 +275,14 @@ async function main(): Promise<void> {
     }
   }
 
-  // only the bundles built from our sources; the vendored worklet is copied verbatim
-  for (const script of paths.filter((path) => path.endsWith(".js") && !path.includes("/processor/"))) {
+  for (const script of paths.filter((path) => path.endsWith(".js"))) {
     const code = await readFile(script, "utf8");
     if (code.length === 0) fail(script, "empty");
     if (/sourceMappingURL|eval\(|new Function\(/u.test(code)) fail(script, "unexpected code");
 
+    for (const [, url] of code.matchAll(/new URL\("([^"]+)", import\.meta\.url\)/gu)) {
+      if (url) checkReference(script, url);
+    }
     // Check static imports, re-exports and literal dynamic imports in minified bundles.
     for (const target of moduleSpecifiers(script, code)) {
       checkReference(script, target);

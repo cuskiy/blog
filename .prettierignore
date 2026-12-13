@@ -1,6 +1,8 @@
+.pi/
 dist
 dist.tmp
 node_modules
+player/target
 static/midi
 static/soundfont
 src/assets/avatar

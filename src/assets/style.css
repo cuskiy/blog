@@ -15,7 +15,14 @@
     color-mix(in oklab, var(--ink) 5%, var(--page)),
     color-mix(in oklab, var(--ink) 12%, var(--page))
   );
-  --surface-active: color-mix(in oklab, var(--ink) 6%, var(--surface));
+  --surface-active: light-dark(
+    color-mix(in oklab, var(--ink) 8%, var(--page)),
+    color-mix(in oklab, var(--ink) 17%, var(--page))
+  );
+  --surface-active-hover: light-dark(
+    color-mix(in oklab, var(--ink) 10%, var(--page)),
+    color-mix(in oklab, var(--ink) 22%, var(--page))
+  );
 
   --page-text: light-dark(
     color-mix(in oklab, var(--ink) 80%, var(--page)),
@@ -26,7 +33,7 @@
     color-mix(in oklab, var(--ink) 70%, var(--page))
   );
   --page-border: color-mix(in oklab, var(--ink) 14%, var(--page));
-  --focus: color-mix(in oklab, var(--ink) 30%, var(--page));
+  --focus: color-mix(in oklab, var(--ink) 45%, var(--page));
 
   --surface-text: light-dark(
     color-mix(in oklab, var(--ink) 80%, var(--surface)),
@@ -93,22 +100,25 @@
   --panel-max: 32rem;
   --meta-max: 42ch;
   --art-max: 24rem;
-  --wave-width: 4rem;
-  --wave-height: 1rem;
 
   --card-min: 23rem;
   --friend-min: clamp(13rem, 18vw, 15.2rem);
-  --track-min: clamp(9.75rem, 16vw, 12rem);
+  --control-height: clamp(1.8rem, 3.5vw, 2.25rem);
+  --bank-min: clamp(12rem, 20vw, 16rem);
+  --player-icon: clamp(1rem, 0.95rem + 0.35vw, 1.25rem);
+  --play-size: calc(var(--control-height) + var(--space-5));
+  --sketch-width: clamp(5rem, 14vw, 9rem);
+  --sketch-ink: color-mix(in oklab, var(--ink) 28%, var(--page));
+  --slider-width: clamp(12rem, 24vw, 17rem);
+  --volume-height: calc(var(--control-height) - var(--space-3));
+  --music-accent: light-dark(color-mix(in oklab, var(--ink) 40%, var(--page)), var(--focus));
+  --track-index: 2.5ch;
+  --music-stroke: 1.5;
+  --beat: 0.65s;
+  --pill: 100vmax;
   --input-min: 11.2rem;
   --max-width: 60rem;
   --page-pad: clamp(1rem, 4.5vw, 1.6rem);
-
-  /* a wave drift travels exactly one dot gap, so the pattern lands back on itself */
-  --dot-gap-near: 14px;
-  --dot-gap-far: 21px;
-  --dot-near: color-mix(in oklab, var(--ink) 22%, transparent);
-  --dot-near-soft: color-mix(in oklab, var(--ink) 14%, transparent);
-  --dot-far: color-mix(in oklab, var(--ink) 11%, transparent);
 
   --ease: 0.2s ease;
 }
@@ -371,8 +381,7 @@ main {
 .post,
 .memo,
 .friend,
-.tag-list a,
-.music-list button {
+.tag-list a {
   background: var(--surface);
   color: var(--surface-text);
   border-radius: var(--radius);
@@ -802,74 +811,484 @@ main {
 
 .music-room {
   display: grid;
-  gap: var(--space-6);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-7);
 
-  &:not([data-ready]) button {
+  &:not([data-ready]) :is(button, input) {
+    opacity: 0.6;
     cursor: progress;
+  }
+
+  & button {
+    --paper: var(--page);
+    --strong: light-dark(
+      color-mix(in oklab, var(--ink) 80%, var(--paper)),
+      color-mix(in oklab, var(--ink) 84%, var(--paper))
+    );
+    --muted: light-dark(
+      color-mix(in oklab, var(--ink) 66%, var(--paper)),
+      color-mix(in oklab, var(--ink) 70%, var(--paper))
+    );
+
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: 0;
+    border-radius: var(--radius);
+    background: var(--paper);
+    color: var(--muted);
+    font: inherit;
+    font-size: var(--text-sm);
+    text-align: start;
+    cursor: pointer;
+    transition:
+      background-color var(--ease),
+      color var(--ease);
+
+    &:enabled:is(:hover, :focus-visible) {
+      --paper: var(--surface-hover);
+
+      color: var(--strong);
+    }
+
+    &:enabled:active {
+      --paper: var(--surface-active);
+    }
+
+    &[aria-current],
+    &[aria-pressed="true"] {
+      --paper: var(--surface-hover);
+
+      color: var(--strong);
+
+      &:enabled:is(:hover, :focus-visible) {
+        --paper: var(--surface-active);
+      }
+
+      &:enabled:active {
+        --paper: var(--surface-active-hover);
+      }
+    }
+
+    &[aria-busy="true"] {
+      position: relative;
+      cursor: progress;
+    }
+  }
+
+  & .music-status {
+    color: var(--muted);
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  & progress {
+    position: absolute;
+    inset-inline: var(--space-3);
+    inset-block-end: 0;
+    inline-size: calc(100% - 2 * var(--space-3));
+    block-size: var(--space-1);
+    accent-color: currentColor;
+  }
+}
+
+.music-controls,
+.music-player {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+  color: var(--page-text-muted);
+  font-size: var(--text-sm);
+
+  & p {
+    margin: 0;
+  }
+}
+
+[data-music-icon] {
+  flex: none;
+  inline-size: var(--icon);
+  block-size: var(--icon);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--music-stroke);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.music-player {
+  padding-inline: var(--space-4);
+
+  & button {
+    min-block-size: var(--control-height);
+    min-inline-size: 0;
+    justify-content: center;
+    border-radius: var(--pill);
+    overflow-wrap: anywhere;
+
+    &:disabled {
+      cursor: not-allowed;
+    }
+
+    &:disabled:not([aria-busy]) [data-music-icon] {
+      opacity: 0.45;
+    }
+
+    &[aria-pressed="true"] {
+      font-weight: 500;
+    }
+  }
+}
+
+.player-row,
+.transport,
+.song-meta,
+.music-modes,
+.playlist-head,
+.track-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-inline-size: 0;
+  gap: var(--space-1) var(--space-3);
+}
+
+.player-row {
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-5);
+}
+
+.now-playing {
+  display: flex;
+  flex: 1 1 var(--bank-min);
+  align-items: center;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+.music-sketch {
+  flex: none;
+  inline-size: var(--sketch-width);
+  color: var(--sketch-ink);
+  margin-inline-end: var(--space-5);
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.song-info {
+  display: grid;
+  flex: 1;
+  min-inline-size: 0;
+  gap: var(--space-2);
+
+  & [data-song-title] {
+    color: var(--page-text);
+    font-size: var(--text-xl);
+    font-weight: 500;
+    line-height: var(--leading-tight);
+    text-wrap: balance;
+  }
+
+  & [data-song-artist] {
+    font-size: var(--text-md);
+    text-wrap: pretty;
+  }
+
+  & :is([data-effective-font], [data-song-artist]):empty {
+    display: none;
+  }
+}
+
+.song-meta {
+  gap: var(--space-2);
+  letter-spacing: 0.04em;
+}
+
+.transport {
+  flex: 0 1 var(--slider-width);
+  justify-content: center;
+  margin-inline: auto;
+  gap: var(--space-1) var(--space-2);
+
+  & button {
+    inline-size: calc(var(--control-height) + var(--space-2));
+    aspect-ratio: 1;
+    border-radius: 50%;
+    color: var(--strong);
+  }
+
+  & [data-music-icon] {
+    inline-size: var(--player-icon);
+    block-size: var(--player-icon);
+  }
+
+  & [data-play] {
+    --paper: var(--surface-hover);
+
+    inline-size: var(--play-size);
+
+    &:enabled:is(:hover, :focus-visible) {
+      --paper: var(--surface-active);
+    }
+
+    &:enabled:active {
+      --paper: var(--surface-active-hover);
+    }
+
+    & [data-music-icon] {
+      fill: currentColor;
+    }
+  }
+}
+
+.music-room[data-active] [data-music-icon="play"],
+.music-room:not([data-active]) [data-music-icon="pause"] {
+  display: none;
+}
+
+#music-settings {
+  padding: var(--space-4);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--surface-text-muted);
+  max-inline-size: calc(100% - 2 * var(--space-4));
+
+  &:popover-open {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  @supports (position-area: bottom) {
+    inset: auto;
+    position-area: bottom span-left;
+    position-try-fallbacks: flip-block, flip-inline;
+    margin: var(--space-2) 0;
+    justify-self: end;
+  }
+}
+
+.music-modes {
+  gap: var(--space-1);
+  justify-content: center;
+
+  & button {
+    gap: var(--space-1);
+    padding: var(--space-2);
+
+    &:not([aria-pressed="true"], :hover, :focus-visible) {
+      --paper: var(--surface);
+    }
+  }
+}
+
+.timeline,
+.music-volume {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.timeline {
+  flex-basis: 100%;
+}
+
+.music-volume {
+  inline-size: min(100%, var(--slider-width));
+  justify-self: center;
+
+  & label {
+    display: flex;
+    align-items: center;
+    min-block-size: var(--control-height);
+  }
+
+  & [data-volume-label] {
+    /* Reserve the width of the largest percentage while dragging. */
+    min-inline-size: 5ch;
+    text-align: end;
+  }
+}
+
+.volume-rail,
+.seek-rail {
+  position: relative;
+  display: grid;
+  align-items: center;
+  flex: 1;
+  min-inline-size: var(--control-height);
+  block-size: var(--control-height);
+  border-radius: var(--pill);
+
+  & input {
+    inline-size: 100%;
+    min-inline-size: 0;
+    block-size: 100%;
+    margin: 0;
+    accent-color: var(--music-accent);
+    cursor: pointer;
+  }
+}
+
+/* Mark keyboard focus on the reading, not around the range's full hit area. */
+@media (forced-colors: none) {
+  .music-player input[type="range"]:focus {
+    outline-color: transparent;
+  }
+
+  :is(.timeline, .music-volume):has(:focus-visible) :is([data-elapsed], [data-volume-label]) {
+    text-decoration: underline var(--focus) var(--underline);
+    text-underline-offset: var(--underline);
+  }
+
+  /* Keep the native range in forced colors. Only its paint is replaced. */
+  @supports (width: attr(data-level type(<percentage>))) {
+    .volume-rail,
+    .seek-rail {
+      --level: attr(data-level type(<percentage>));
+
+      &::before,
+      &::after {
+        content: "";
+        grid-area: 1 / 1;
+        block-size: var(--rail-height, var(--volume-height));
+        border-radius: inherit;
+      }
+
+      &::before {
+        background: var(--music-accent);
+      }
+
+      &::after {
+        inline-size: var(--level);
+        background: linear-gradient(var(--page) 0 0) right var(--space-2) center / var(--space-1) 50% no-repeat
+          var(--page-text);
+      }
+
+      & input {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+      }
+    }
+
+    .seek-rail {
+      --rail-height: var(--space-1);
+
+      /* A fine line spans the score. Rendered audio thickens it; playback fills it. */
+      background: linear-gradient(var(--music-accent) 0 0) center / 100% calc(var(--rail-height) / 2) no-repeat;
+
+      &::before {
+        inline-size: attr(data-buffer type(<percentage>));
+      }
+
+      &::after {
+        background: var(--page-text);
+      }
+    }
+  }
+}
+
+.music-banks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+
+  & button {
+    --paper: var(--surface);
+
+    flex: 1 1 var(--bank-min);
+    flex-direction: column;
+    align-items: stretch;
+    min-inline-size: 0;
+    padding: var(--space-4);
+    overflow-wrap: anywhere;
+  }
+
+  & .bank-name {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    color: var(--strong);
+    font-size: var(--text-md);
+    line-height: var(--leading-tight);
+    text-wrap: balance;
+    transition: color var(--ease);
+  }
+
+  & [data-music-icon="chosen"] {
+    opacity: 0;
+    transition: opacity var(--ease);
+  }
+
+  & [aria-pressed="true"] [data-music-icon="chosen"] {
+    opacity: 1;
+  }
+
+  & .bank-note {
+    color: var(--muted);
+    text-wrap: pretty;
+    transition: color var(--ease);
+  }
+}
+
+.playlist-head {
+  margin-block-end: var(--space-3);
+  padding-inline: var(--space-4);
+  color: var(--page-text-muted);
+  font-size: var(--text-sm);
+
+  & h2 {
+    margin: 0;
+    color: var(--page-text);
+    font-size: var(--text-lg);
+    font-weight: 500;
+    text-wrap: balance;
   }
 }
 
 .music-list {
-  display: grid;
-  min-inline-size: 0;
-  grid-template-columns: repeat(auto-fill, minmax(min(var(--track-min), 100%), 1fr));
-  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 
   & button {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
     inline-size: 100%;
-    padding: var(--space-2) var(--space-3);
-    border: 0;
-    color: var(--surface-text-muted);
-    font: inherit;
-    font-size: var(--text-sm);
-    text-align: start;
-    cursor: pointer;
-
-    &:hover {
-      color: var(--surface-hover-text);
-    }
-
-    &[aria-current] {
-      background: var(--surface-active);
-      color: var(--surface-text);
-      font-weight: 600;
-    }
-
-    /* the first click fetches the player, so the row says it is working; the ellipsis sits
-       after the whole row so a truncated title cannot clip it away */
-    &[aria-busy="true"] {
-      cursor: progress;
-    }
-
-    &[aria-busy="true"]::after {
-      content: "…";
-    }
-
-    /* the message travels in the attribute, so the wording stays in the client script */
-    &[data-failed]::after {
-      content: attr(data-failed);
-      color: var(--surface-text-muted);
-      font-size: var(--text-sm);
-      white-space: nowrap;
-    }
-
-    &[data-failed]:hover::after {
-      color: var(--surface-hover-text-muted);
-    }
+    min-block-size: var(--play-size);
+    gap: var(--space-4);
+    padding: var(--space-2) var(--space-4);
+    overflow-wrap: anywhere;
   }
 
-  /* The box clips the moving line; at rest the line clips its own text with an ellipsis. */
-  & .music-title {
+  & .track-info {
     flex: 1;
+    color: var(--muted);
+    transition: color var(--ease);
+  }
+
+  & .music-artist:empty {
+    display: none;
+  }
+
+  /* Keep the artist separate so a long title can use the whole row. */
+  & .music-title {
+    flex: 1 1 max-content;
     min-inline-size: 0;
     overflow: hidden;
+    color: var(--strong);
+    font-size: var(--text-md);
     white-space: nowrap;
+    transition: color var(--ease);
 
     & .music-title-line {
       display: block;
@@ -885,82 +1304,48 @@ main {
   }
 }
 
+.track-index {
+  display: grid;
+  place-items: center;
+  flex: 0 0 var(--track-index);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  transition: color var(--ease);
+}
+
 .music-wave {
-  position: relative;
-  inline-size: var(--wave-width);
-  block-size: var(--wave-height);
-  overflow: hidden;
-  opacity: 0;
-  transition: opacity var(--ease);
+  display: none;
+  inline-size: var(--icon);
+  block-size: var(--icon);
+  stroke: currentColor;
+  stroke-width: var(--music-stroke);
+  stroke-linecap: round;
+}
 
-  /* the ends fade out, so a dot enters and leaves gradually (black is opaque in a mask) */
-  mask-image: linear-gradient(90deg, transparent, black 24%, black 76%, transparent);
-
-  & .wave-drift {
-    position: absolute;
-    inset-block: 0;
-    inset-inline-start: 0;
-    inline-size: calc(100% + var(--gap));
-    background-repeat: repeat;
-    animation: wave-drift var(--period) linear infinite;
-    animation-play-state: paused;
+.music-room[data-playing] [aria-current] {
+  & .track-number {
+    display: none;
   }
 
-  /* two depths: the near layer has bigger, firmer dots and moves faster */
-  & .wave-drift-near {
-    --gap: var(--dot-gap-near);
-    --period: 4.2s;
-
-    background-image:
-      radial-gradient(circle 1.1px at 50% 32%, var(--dot-near) 99%, transparent 100%),
-      radial-gradient(circle 0.9px at 50% 70%, var(--dot-near-soft) 99%, transparent 100%);
-    background-size:
-      var(--dot-gap-near) 100%,
-      var(--dot-gap-near) 100%;
-    background-position:
-      0 0,
-      6px 0;
-  }
-
-  & .wave-drift-far {
-    --gap: var(--dot-gap-far);
-    --period: 7s;
-
-    background-image:
-      radial-gradient(circle 0.9px at 50% 20%, var(--dot-far) 99%, transparent 100%),
-      radial-gradient(circle 0.7px at 50% 56%, var(--dot-far) 99%, transparent 100%);
-    background-size:
-      var(--dot-gap-far) 100%,
-      var(--dot-gap-far) 100%;
-    background-position:
-      4px 0,
-      13px 0;
+  & .music-wave {
+    display: block;
   }
 }
 
-/* the playing row is marked by a note in front of its title */
-.music-room[data-playing] .music-list button[aria-current]::before {
-  content: "♪";
-}
+@media (prefers-reduced-motion: no-preference) {
+  .music-room[data-playing] [aria-current] .music-wave path {
+    transform-origin: center;
+    animation: music-beat var(--beat) ease-in-out infinite alternate;
 
-.music-room[data-playing] .music-list button[aria-current] .music-wave {
-  opacity: 1;
-
-  & .wave-drift {
-    animation-play-state: running;
+    & + path {
+      animation-direction: alternate-reverse;
+    }
   }
 }
 
-@keyframes wave-drift {
+@keyframes music-beat {
   to {
-    transform: translateX(calc(var(--gap) * -1));
-  }
-}
-
-/* the same selectors as above, so each stop lands on the same layer as its animation */
-@media (prefers-reduced-motion: reduce) {
-  .music-wave .wave-drift {
-    animation: none;
+    transform: scaleY(0.35);
   }
 }
 

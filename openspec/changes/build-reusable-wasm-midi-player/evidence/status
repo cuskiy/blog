@@ -1,0 +1,27 @@
+ M .prettierignore
+ M README.md
+ M scripts/verify-output.ts
+ M src/assets/style.css
+ M src/build.ts
+ M src/build/assets.ts
+ M src/build/media.ts
+ M src/client/audio.ts
+ M src/client/cache.ts
+ M src/client/music.ts
+ M src/client/playback.ts
+ M src/lib/assets.ts
+ M src/lib/content/music.ts
+ M src/pages/music.ts
+ M src/worker/sw.ts
+ D static/soundfont/GeneralUserGS.sf3
+ M test/media.test.ts
+ M test/render.test.ts
+?? .pi/
+?? openspec/
+?? src/worker/download.ts
+?? src/worker/font.ts
+?? src/worker/synth.ts
+?? static/soundfont/MuseScore_General.sf3
+?? static/soundfont/SalamanderGrandPiano.sf3
+?? static/soundfont/credits.txt
+?? test/download.test.ts

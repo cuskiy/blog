@@ -1,0 +1,10 @@
+161.0.1
+[
+  'clear without stale intent',
+  'song required',
+  'late end from old bank ignored',
+  'late end from old song ignored',
+  'connection failure classified',
+  'broken output recreated',
+  'closed once'
+]

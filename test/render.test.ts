@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import type { Assets } from "../src/lib/assets.ts";
 import { nav, routes } from "../src/lib/config.ts";
-import type { Post } from "../src/lib/content/index.ts";
+import type { Post, Track } from "../src/lib/content/index.ts";
 import { formatDate } from "../src/lib/date.ts";
 import { raw } from "../src/lib/html.ts";
 import { route, routeFromId } from "../src/lib/ids.ts";
@@ -11,6 +11,7 @@ import { paginate } from "../src/lib/paginate.ts";
 import { feed } from "../src/pages/feed.ts";
 import { postsPage } from "../src/pages/index.ts";
 import { aboutPage } from "../src/pages/about.ts";
+import { musicPage } from "../src/pages/music.ts";
 import { pagePage } from "../src/pages/page.ts";
 import { postPage } from "../src/pages/post.ts";
 import { searchPage } from "../src/pages/search.ts";
@@ -27,6 +28,7 @@ const assets: Assets = {
   favicon: "/assets/favicon.ico",
   icons: [{ src: "/assets/icon-192.png", sizes: "192x192", type: "image/png" }],
   art: "/assets/lineart.webp",
+  player: "/assets/player/example",
   siteAvatar: "/assets/cuskiy.svg",
   avatars: { "sakura.webp": "/assets/a0b1e4f593.webp" },
 };
@@ -150,6 +152,87 @@ describe("pagePage", () => {
   it("is canonical at the address it was written to", () => {
     const html = pagePage(page, assets);
     assert.ok(html.includes(`<link rel="canonical" href="https://blog.ity.moe${page.route.url}">`));
+  });
+});
+
+describe("musicPage", () => {
+  it("renders just the host catalog, including a single replacement", () => {
+    const html = musicPage([], assets, {
+      defaultId: "other",
+      banks: [{ id: "other", label: "A & B", file: "other.sf3", attribution: "other.txt" }],
+    });
+    assert.match(html, /data-sound-font="other" aria-pressed="true" disabled/u);
+    assert.match(html, /A &amp; B（署名与许可）/u);
+    assert.doesNotMatch(html, /MuseScore|Salamander|音源说明|包括鼓/u);
+  });
+  it("leads with the player and separates a credited title from its artist", () => {
+    const html = musicPage([{ file: "a.mid", title: "One - Two", artist: "A & B", soundFont: "musescore" }], assets);
+    assert.ok(html.indexOf("data-play ") < html.indexOf("data-sound-font"));
+    assert.match(html, /data-song-title>One - Two<[^]*?data-song-artist>A &amp; B</u);
+    assert.match(html, /<ol [^>]*aria-label="曲目">[^]*?>01<[^]*?>One - Two<[^]*?>A &amp; B</u);
+  });
+  it("keeps uncredited titles literal", () => {
+    const html = musicPage([{ file: "a.mid", title: "One - Two", soundFont: "musescore" }], assets);
+    assert.match(html, /data-song-title>One - Two<[^]*?data-song-artist><\/span>/u);
+    assert.match(html, /music-title-line">One - Two<[^]*?music-artist"><\/span>/u);
+  });
+  it("rejects a recommendation that is missing from the published catalog", () => {
+    const tracks: Track[] = [{ file: "solo.mid", title: "Song", soundFont: "salamander" }];
+    assert.throws(
+      () =>
+        musicPage(tracks, assets, {
+          defaultId: "other",
+          banks: [{ id: "other", label: "Other", file: "other.sf3", attribution: "other.txt" }],
+        }),
+      /solo\.mid: unknown recommended SoundFont: salamander/u,
+    );
+  });
+  it("offers one shared soundfont choice above distinct tracks, even when titles match", () => {
+    const html = musicPage(
+      [
+        { file: "solo.mid", title: "Song", soundFont: "salamander" },
+        { file: "band.mid", title: "Song", soundFont: "musescore" },
+      ],
+      assets,
+    );
+    assert.match(html, /role="group" aria-label="音源"/);
+    assert.match(html, /data-sound-font="musescore" aria-pressed="true" disabled/);
+    assert.match(html, /data-sound-font="salamander" aria-pressed="false" disabled/);
+    assert.match(html, /data-sound-font="auto" aria-pressed="false" disabled/);
+    assert.equal(html.match(/data-sound-font=/gu)?.length, 3);
+    assert.ok(html.indexOf("data-sound-font") < html.indexOf("data-track"));
+    assert.match(html, /data-track="solo\.mid" data-recommended-font="salamander" disabled/);
+    assert.match(html, /data-track="band\.mid" data-recommended-font="musescore" disabled/);
+    assert.match(html, /弦乐、吉他和鼓/u);
+    assert.match(html, /Yamaha C5/u);
+    assert.match(html, /data-mode="stop" aria-pressed="true" disabled/u);
+    assert.match(html, /data-mode="repeat" aria-pressed="false" disabled/u);
+    assert.match(html, /data-mode="next" aria-pressed="false" disabled/u);
+    assert.match(html, /<label for="volume">[^]*?音量<\/span><\/label>/u);
+    assert.match(html, /data-level="100%">\s*<input id="volume" type="range"/u);
+    assert.match(html, /type="range" min="0" max="100" value="100" aria-valuetext="100%"[^>]* disabled/u);
+    assert.match(html, /data-volume-label aria-hidden="true">100%<\/span>/u);
+    assert.match(html, /role="status" aria-atomic="true">[^]*?data-effective-font[^]*?data-song-title>Song</u);
+    assert.doesNotMatch(html, /<details|<summary/u);
+    const cards = [...html.matchAll(/<button [^>]*data-sound-font="([^"]+)"[^>]*>([^]*?)<\/button>/gu)];
+    assert.match(cards[0]?.[2] ?? "", /自动[^]*推荐/u);
+    assert.match(cards[1]?.[2] ?? "", /MuseScore General[^]*弦乐、吉他和鼓/u);
+    assert.match(cards[2]?.[2] ?? "", /Salamander Grand Piano[^]*Yamaha C5/u);
+    assert.match(html, /role="group" aria-label="播放器"/u);
+    for (const action of ["上一首", "播放", "下一首"]) {
+      assert.ok(html.includes(`aria-label="${action}" disabled><svg`));
+    }
+    assert.doesNotMatch(html, /<svg(?![^>]*aria-hidden="true")/u);
+    assert.doesNotMatch(html, /响度平衡/u);
+    assert.match(html, /popovertarget="music-settings" aria-label="播放设置"/u);
+    assert.match(html, /id="music-settings" popover[^]*?data-mode="stop"[^]*?id="volume"/u);
+    assert.match(html, /data-play [^]*?id="seek" aria-label="播放进度" type="range"[^>]* disabled/u);
+    assert.match(html, /<noscript>[^]*?音乐播放需要 JavaScript/u);
+    assert.match(html, /包括鼓/);
+    assert.match(html, /href="\/assets\/soundfont\/credits\.txt"/);
+    assert.equal(html.match(/class="music-status" role="status"/gu)?.length, 5);
+    assert.match(html, /data-storage-note role="status" hidden/);
+    assert.doesNotMatch(html, /\.sf3/);
   });
 });
 

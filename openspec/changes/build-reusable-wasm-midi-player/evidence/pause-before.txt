@@ -1,0 +1,24 @@
+161.0.1
+start [
+  true,
+  [ 16862, 0 ],
+  'playing',
+  [ [ 'preparing', 340 ], [ 'playing', 904 ] ],
+  [],
+  {
+    underruns: 0,
+    missingFrames: 0,
+    minimumQueuedFrames: null,
+    playedFrames: 0,
+    peakDecodedBytes: 0,
+    peakPinnedBytes: 0,
+    wasmBytes: 660340736,
+    cacheHits: 0,
+    cacheMisses: 0,
+    discarded: 0,
+    saturatedVelocities: 77,
+    longestRenderMs: 0,
+    longestPredictionMs: 0
+  }
+]
+LATENCY {"stats":[{"mid":"full.sf3","start":194,"paused":385,"continued":395,"resume":62,"pos":50176},{"mid":"full.sf3","start":194,"paused":405,"continued":405,"resume":82,"pos":101376},{"mid":"full.sf3","start":194,"paused":385,"continued":395,"resume":72,"pos":151552},{"mid":"full.sf3","start":194,"paused":385,"continued":395,"resume":104,"pos":201728},{"mid":"full.sf3","start":194,"paused":384,"continued":395,"resume":93,"pos":251904},{"mid":"grand.sf3","start":207,"paused":385,"continued":395,"resume":72,"pos":50176},{"mid":"grand.sf3","start":207,"paused":384,"continued":395,"resume":73,"pos":100352},{"mid":"grand.sf3","start":207,"paused":385,"continued":395,"resume":61,"pos":150528},{"mid":"grand.sf3","start":207,"paused":384,"continued":395,"resume":51,"pos":200704},{"mid":"grand.sf3","start":207,"paused":384,"continued":395,"resume":82,"pos":250880}],"readings":[{"underruns":0,"missingFrames":0,"minimumQueuedFrames":18432,"playedFrames":251904,"peakDecodedBytes":25034752,"peakPinnedBytes":22675456,"wasmBytes":654049280,"cacheHits":42,"cacheMisses":6,"discarded":0,"saturatedVelocities":0,"longestRenderMs":54,"longestPredictionMs":9},{"underruns":0,"missingFrames":0,"minimumQueuedFrames":18432,"playedFrames":250880,"peakDecodedBytes":53084160,"peakPinnedBytes":47054848,"wasmBytes":677314560,"cacheHits":42,"cacheMisses":6,"discarded":0,"saturatedVelocities":0,"longestRenderMs":76,"longestPredictionMs":7}],"errors":[]}
