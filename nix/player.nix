@@ -18,7 +18,6 @@ let
         ../player/Cargo.lock
         ../player/rust-toolchain.toml
         ../player/render
-        ../player/sink
       ];
     };
     strictDeps = true;
@@ -68,7 +67,7 @@ let
       for project in web web/worker; do
         tsc --project "$project" --showConfig > "resolved/$project/tsconfig.json"
       done
-      esbuild web/index.ts web/worker/render.ts web/sink.ts --bundle --format=esm --target=esnext \
+      esbuild web/index.ts web/worker/render.ts --bundle --format=esm --target=esnext \
         --outdir=site --define:__DECODED_MIB__=${toString decodedMiB} --entry-names='[name]'
       tsc --project web/worker --noCheck --noEmit
       tsc --project web --noCheck --declaration --emitDeclarationOnly --noEmit false --outDir site
@@ -100,9 +99,7 @@ let
       rebuilt = wasm.link extracted;
     in
     runCommand "midi-check-relink" { strictDeps = true; } ''
-      for module in midi_render.wasm midi_sink.wasm; do
-        cmp ${package}/"$module" ${rebuilt}/"$module"
-      done
+      cmp ${package}/midi_render.wasm ${rebuilt}/midi_render.wasm
       touch "$out"
     '';
 

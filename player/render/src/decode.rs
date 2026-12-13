@@ -1,4 +1,4 @@
-//! Packet-at-a-time decoding into a reserved mono slot, never in the worklet.
+//! Packet-at-a-time decoding into a reserved mono slot in the render worker.
 use crate::bank::Stream;
 use crate::pcm::Pcm;
 use lewton::inside_ogg::OggStreamReader;

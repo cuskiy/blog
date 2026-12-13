@@ -8,6 +8,7 @@ publish = false
 crate-type = ["cdylib","rlib"]
 
 [dependencies]
+dasp_sample = "=0.11.0"
 midly = { version = "=0.5.3", default-features = false, features = ["std", "strict"] }
 soundfont = "=0.1.0"
 lewton = "=0.10.2"

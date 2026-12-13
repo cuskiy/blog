@@ -75,7 +75,33 @@ fn kernel<const N: usize>(cutoff: f64) -> Kernel<N> {
         .collect()
 }
 
+fn convolve<const N: usize>(table: &Kernel<N>, phase: f64, sample: impl Fn(usize) -> f32) -> f32 {
+    let i = phase as usize;
+    let mix = (phase - i as f64) as f32;
+    let (a, b) = (&table[i], &table[i + 1]);
+    if mix == 0. {
+        // Integral transpositions still need the full anti-alias filter.
+        return a.iter().enumerate().map(|(k, w)| sample(k) * w).sum();
+    }
+    let mut sum = 0.;
+    for k in 0..N {
+        sum += sample(k) * (a[k] + (b[k] - a[k]) * mix);
+    }
+    sum
+}
+
 impl Sinc {
+    // Read backwards from the current write position. The chorus keeps
+    // at least four samples of history on both sides of every tap.
+    pub fn delay(&self, ring: &[f32], head: usize, frames: f64) -> f32 {
+        debug_assert!(ring.len().is_power_of_two());
+        let start = head + ring.len() + 3 - frames as usize;
+        let phase = frames.fract() * PHASES as f64;
+        convolve(&self.original, phase, |k| {
+            ring[(start - k) & (ring.len() - 1)]
+        })
+    }
+
     pub fn shared() -> &'static Self {
         static TABLE: std::sync::OnceLock<Sinc> = std::sync::OnceLock::new();
         TABLE.get_or_init(|| {
@@ -92,6 +118,8 @@ impl Sinc {
 pub struct Reader {
     pcm: Arc<Pcm>,
     position: f64,
+    step: f64,
+    band: usize,
     start: usize,
     end: usize,
     loop_start: usize,
@@ -133,6 +161,8 @@ impl Reader {
         Ok(Self {
             pcm,
             position: start as f64,
+            step: 1.,
+            band: BANDS,
             start,
             end,
             loop_start,
@@ -160,9 +190,6 @@ impl Reader {
     }
 
     fn interpolate<const N: usize>(&self, pos: usize, phase: f64, table: &Kernel<N>) -> f32 {
-        let i = phase as usize;
-        let mix = (phase - i as f64) as f32;
-        let (a, b) = (&table[i], &table[i + 1]);
         let boundary = if self.mode & 1 != 0 {
             self.loop_end
         } else {
@@ -174,43 +201,46 @@ impl Reader {
             self.start
         };
         let past = N / 2 - 1;
-        let mut sum = 0.;
         if pos >= history + past
             && pos + N / 2 < boundary
             && (past..PAGE - N / 2).contains(&(pos % PAGE))
         {
             let src = &self.pcm.pages[pos / PAGE][pos % PAGE - past..][..N];
-            for k in 0..N {
-                sum += src[k] * (a[k] + (b[k] - a[k]) * mix);
-            }
+            convolve(table, phase, |k| src[k])
         } else {
-            for k in 0..N {
-                sum += self.neighbor(pos as i64 + k as i64 - past as i64)
-                    * (a[k] + (b[k] - a[k]) * mix);
-            }
+            convolve(table, phase, |k| {
+                self.neighbor(pos as i64 + k as i64 - past as i64)
+            })
         }
-        sum
     }
 
-    pub fn next(&mut self, sinc: &Sinc, step: f64) -> Option<f32> {
+    // The ratio only changes at a pitch update. BANDS denotes the
+    // original full-band kernel, including its integer-phase shortcut.
+    pub fn set_step(&mut self, step: f64) {
+        self.step = step;
+        self.band = if step > 1. {
+            (BANDS as f64 / step) as usize
+        } else {
+            BANDS
+        };
+    }
+
+    pub fn next(&mut self, sinc: &Sinc) -> Option<f32> {
         let pos = self.position as usize;
         if pos >= self.end {
             return None;
         }
         let phase = (self.position - pos as f64) * PHASES as f64;
-        let sample = if step > 1. {
-            let band = (BANDS as f64 / step) as usize;
-            if band < BANDS / 2 {
-                self.interpolate(pos, phase, &sinc.wide[band])
-            } else {
-                self.interpolate(pos, phase, &sinc.down[band - BANDS / 2])
-            }
+        let sample = if self.band < BANDS / 2 {
+            self.interpolate(pos, phase, &sinc.wide[self.band])
+        } else if self.band < BANDS {
+            self.interpolate(pos, phase, &sinc.down[self.band - BANDS / 2])
         } else if phase == 0. {
             self.pcm.read(pos)
         } else {
             self.interpolate(pos, phase, &sinc.original)
         };
-        self.position += step;
+        self.position += self.step;
         if self.mode & 1 != 0 && self.position >= self.loop_end as f64 {
             self.wrapped = true;
             let span = (self.loop_end - self.loop_start) as f64;

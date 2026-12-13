@@ -152,6 +152,7 @@ pub struct Region {
     pub correction: i8,
     pub loops: [u32; 2],
     pub params: Params,
+    pub uses_mod_env: bool,
     pub routes: Box<[Modulator]>,
 }
 
@@ -224,6 +225,14 @@ impl SoundFont {
                     }
                     layer.routes.extend_from_slice(&preset.routes);
                     layer.routes.retain(|m| m.amount != 0);
+                    // A controller can enable a route midway through a note:
+                    // count potential destinations, not just initial depth.
+                    let uses_mod_env = layer.params.get(ModEnvToPitch) != 0.
+                        || layer.params.get(ModEnvToFilterFc) != 0.
+                        || layer
+                            .routes
+                            .iter()
+                            .any(|m| matches!(m.dest, ModEnvToPitch | ModEnvToFilterFc));
                     regions.push(Arc::new(Region {
                         keys,
                         velocities,
@@ -233,6 +242,7 @@ impl SoundFont {
                         correction: h.pitchadj,
                         loops: [h.loop_start, h.loop_end],
                         params: layer.params,
+                        uses_mod_env,
                         routes: layer.routes.into_boxed_slice(),
                     }));
                 }

@@ -12,7 +12,7 @@
     "fmt": "prettier --write .",
     "fmt:check": "prettier --check .",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p src/client && tsc --noEmit -p src/worker && tsc --noEmit -p player/web && tsc --noEmit -p player/web/worker && tsc --noEmit -p player/example && tsc --noEmit -p scripts/sampler",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p src/client && tsc --noEmit -p src/worker && tsc --noEmit -p player/web && tsc --noEmit -p player/web/worker && tsc --noEmit -p player/example && tsc --noEmit -p scripts/sampler && tsc --noEmit -p test/player",
     "test:web": "node --test \"test/**/*.test.ts\"",
     "verify:output": "node scripts/verify-output.ts",
     "lint:css": "stylelint \"src/assets/*.css\""

@@ -57,17 +57,11 @@ name = "midi-render"
 version = "0.1.0"
 dependencies = [
  "biquad",
+ "dasp_sample",
  "freeverb",
  "lewton",
  "midly",
  "soundfont",
-]
-
-[[package]]
-name = "midi-sink"
-version = "0.1.0"
-dependencies = [
- "dasp_sample",
 ]
 
 [[package]]

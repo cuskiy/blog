@@ -154,6 +154,7 @@ let current: HTMLButtonElement | undefined;
 let wantsPlay = false;
 let pending: AbortController | undefined;
 let preview = false;
+let rendering: string | undefined;
 let jump: { seconds: number } | undefined;
 
 function time(seconds: number): string {
@@ -170,6 +171,7 @@ function showPosition(): void {
 
 function resetPosition(): void {
   jump = undefined;
+  rendering = undefined;
   preview = false;
   seek.disabled = true;
   seek.max = "0";
@@ -185,9 +187,11 @@ function updatePosition(stats: PlaybackStats): void {
   const rendered = Math.min(total, stats.renderedFrames / stats.sampleRate);
   const seconds = Math.min(total, stats.playedFrames / stats.sampleRate);
   seekRail.dataset.buffer = `${(100 * rendered) / total}%`;
-  if (jump) {
-    const status = rendered < jump.seconds ? `正在渲染 ${time(rendered)} / ${time(jump.seconds)}` : "正在定位…";
-    if (songState.textContent !== status) songState.textContent = status;
+  if (playback.state === "preparing") {
+    rendering = rendered < total ? `正在渲染 ${Math.floor((100 * rendered) / total)}%` : "正在渲染尾音…";
+    if (songState.textContent !== rendering) songState.textContent = rendering;
+  } else {
+    rendering = undefined;
   }
   if (preview) return;
   seek.max = String(total);
@@ -227,10 +231,10 @@ function render(): void {
     songArtist.textContent = artist.textContent;
   }
   if (current === undefined) songState.textContent = track ? "待播放" : "";
-  else if (preparing) songState.textContent = "准备中…";
+  else if (preparing) songState.textContent = rendering ?? "准备中…";
   else if (!loaded) songState.textContent = status(current).textContent || "待播放";
   else if (jump) songState.textContent = "正在定位…";
-  else if (state === "buffering" || (active && pending && !playing)) songState.textContent = "正在缓冲…";
+  else if (active && pending && !playing) songState.textContent = "正在启动…";
   else if (state === "interrupted") songState.textContent = "音频中断，点击播放继续";
   else if (playing) songState.textContent = "正在播放";
   else songState.textContent = state === "ended" ? "已播完" : "已暂停";
@@ -243,6 +247,11 @@ function failed(error: unknown): void {
   console.error(error);
   loaded = false;
   resetPosition();
+  if (error instanceof Error && "code" in error && error.code === "length") {
+    status(fontButton()).textContent = "";
+    if (current) status(current).textContent = "整曲音频超过 256 MiB，请换一首";
+    return;
+  }
   const message = navigator.onLine ? retry : "请联网重试";
   status(fontButton()).textContent = message;
   if (current !== undefined) status(current).textContent = message;
@@ -471,20 +480,8 @@ render();
 room.setAttribute("data-ready", "");
 
 if ("serviceWorker" in navigator) {
-  void navigator.serviceWorker
-    .register("/sw.js", { updateViaCache: "none" })
-    .then((registration) => {
-      const installing = registration.installing;
-      installing?.addEventListener("statechange", () => {
-        if (installing.state === "redundant" && registration.active === null) {
-          warn("离线资源未能保存，请联网后刷新重试。");
-        }
-      });
-    })
-    .catch((error: unknown) => {
-      console.error(error);
-      warn("离线播放不可用，请检查浏览器设置。");
-    });
-} else {
-  warn("当前浏览器不支持离线播放。");
+  void navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch((error: unknown) => {
+    // Online playback does not depend on background offline preparation.
+    console.error(error);
+  });
 }

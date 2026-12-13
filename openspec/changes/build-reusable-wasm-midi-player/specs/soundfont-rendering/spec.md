@@ -29,13 +29,13 @@ Both hosts SHALL use the same Rust sampler with unmodified component libraries. 
 
 #### Scenario: Offline distribution verification
 
-- **WHEN** a generated short performance is rendered through the installed WASM pair at unity and at host gain
+- **WHEN** a generated short performance is rendered through the installed WASM module at unity and at host gain
 - **THEN** each configured bank is tested without a real score, device, first listen or build-time analysis
 - **AND** a timeout, missing output, non-finite sample, out-of-range protected sample or unexpected memory growth fails the check
 
 ### Requirement: Preserve authored level and suppress aliases
 
-The renderer SHALL apply instrument and controller gain only, without a score or recording based correction. When downsampling it MUST band-limit before decimation, including integral strides, and keep the same kernel policy for both channels.
+The synthesizer SHALL preserve instrument and controller gain before applying the host’s fixed boost and stereo protection, without a score or recording based correction. When downsampling it MUST band-limit before decimation, including integral strides, and keep the same kernel policy for both channels.
 
 #### Scenario: An octave transposition
 
@@ -68,6 +68,23 @@ The renderer SHALL preserve MIDI timing, tempo, program, controller and expressi
 - **THEN** at unity and below, integer positions reproduce the source before gain and filtering, fractional positions preserve constant signals and read wrapped neighbors only at active or previously traversed loop edges
 - **AND** both channels use the same kernel, with no bank-specific processing or added stereo widening
 
+#### Scenario: Preserve quiet contributions in a dense mix
+
+- **WHEN** equal and opposite samples surround a much quieter contribution to a stereo or effect channel
+- **THEN** voices accumulate in double precision before conversion to the output format, preserving the residual without normalizing the mix
+
+#### Scenario: Focused effects without changing the direct signal
+
+- **WHEN** a passage has no effect input or pending returns
+- **THEN** the direct stereo mix remains unchanged and the renderer skips inactive delay taps and reverb processing
+- **AND** optimization of rate conversion and envelopes preserves pitch changes and modulation routes activated after note onset
+
+#### Scenario: Natural stereo returns
+
+- **WHEN** the bank or score sends audio to chorus or reverb
+- **THEN** only the returns narrow, the chorus uses normalized fractional delay interpolation, and pending echoes and releases survive gaps in the sends
+- **AND** a system reset clears both returns
+
 #### Scenario: Expressive fixture
 
 - **WHEN** a fixture includes tempo changes, simultaneous notes, sustain and release, pitch bend, expression, pan, pressure, program changes and effects sends
@@ -79,6 +96,20 @@ The renderer SHALL preserve MIDI timing, tempo, program, controller and expressi
 - **THEN** its pedal-held notes enter release without cutting held keys or other channels
 - **AND** All Sound Off silences that channel's voices even with the pedal down, unlike All Notes Off
 - **AND** CC124–127 act like All Notes Off for voice release, including when a different key starts on the same frame
+
+#### Scenario: Repeated keys
+
+- **WHEN** multiple Note Ons overlap on the same channel and key
+- **THEN** each Note Off, including a zero-velocity Note On, releases the oldest unmatched strike as one group, subject to sustain and sostenuto
+- **AND** silent or expired strikes still consume their own Note Off, and key pressure cannot retime modulation on other keys
+- **AND** channel-wide releases clear pending strikes on that channel only; controller reset alone preserves held keys
+
+#### Scenario: Channel pitch and reset
+
+- **WHEN** a channel sets bend sensitivity, fine tuning or coarse tuning with MIDI RPN 0–2
+- **THEN** absolute and relative changes affect sounding and subsequent notes without reselecting sample layers or restarting envelopes
+- **AND** null or non-registered selection cannot edit them; CC121 clears selection, pressure, pedals and bend position but preserves registered values, mix, sound and effect controls
+- **AND** system reset restores initial tuning and clears all strikes
 
 #### Scenario: Layered stereo piano
 
@@ -93,48 +124,31 @@ The renderer SHALL preserve MIDI timing, tempo, program, controller and expressi
 
 ### Requirement: Bounded sample residency
 
-The renderer SHALL decode at sample granularity with bounded predictive loading. It MUST protect sounding and releasing voices, keep decoded residency within a documented budget and avoid growing audio memory during real-time rendering. The budget covers decoded samples, not total process memory.
+The renderer SHALL decode at sample granularity with bounded predictive loading. It MUST protect sounding and releasing voices, keep decoded residency within a documented budget and avoid growing audio memory during synthesis. The budget covers decoded samples, not total process memory.
 
 #### Scenario: Large single-preset bank
 
 - **WHEN** a song uses only part of a preset larger than the decoded cache
-- **THEN** playing the first passage does not require decoding the preset or song in full
+- **THEN** rendering the first passage does not require decoding the entire preset
 - **AND** later demand can replace unused samples without cutting held or sustained notes
 
 #### Scenario: Budget exhaustion
 
 - **WHEN** upcoming samples cannot fit without evicting active voices
-- **THEN** optional prefetch yields to playback
+- **THEN** optional prefetch yields to mandatory decoding
 - **AND** if mandatory samples still cannot fit, the host receives a resource error and playback stops rather than silently losing notes, quality or stereo channels
 
-### Requirement: Stereo continuity and diagnostics
+### Requirement: Whole-performance output
 
-The player SHALL supply only the final stereo mix to the device path, account for buffered audio in frames and expose per-session diagnostics for starvation, minimum queue depth and memory use. It MUST distinguish a real underrun from priming, intentional silence, pause, replacement and natural completion.
+The renderer SHALL emit contiguous stereo float samples at the device rate, including the valid part of the last block, and report progress and renderer resource usage. Only the complete result SHALL be playable. Diagnostics MUST NOT simulate unobserved device or queue counters.
 
-#### Scenario: A short scheduling delay
+#### Scenario: Protected peak at a block boundary
 
-- **WHEN** the producer is delayed for less than the available queued audio during playback
-- **THEN** output continues without skipped or duplicated frames and no underrun is counted
+- **WHEN** host boost is enabled and a peak occurs at the start of a block
+- **THEN** the preceding window anticipates it, both channels obey the same 0.98 sample ceiling and padding never affects the envelope
+- **AND** the manual volume scales the protected result without changing the stored samples
 
-#### Scenario: Prepare samples while filling the reserve
+#### Scenario: Output exceeds capacity
 
-- **WHEN** the worker has sent enough unconsumed blocks for a safety margin but the steady queue is not full
-- **THEN** it interleaves bounded sample prediction with stereo rendering rather than waiting for every credit to be in flight
-- **AND** it prioritizes rendering below that margin without changing sample quality, timing, polyphony, or the bounded startup target
-
-#### Scenario: Several consecutive late deliveries
-
-- **WHEN** the steady 48 kHz queue is full and 192 consecutive 1024-frame deliveries are spaced 32 ms apart
-- **THEN** the accumulated deficit MUST be absorbed without missing, repeating or skipping frames
-- **AND** startup MUST NOT wait for the entire steady reserve
-
-#### Scenario: Exhausted queue
-
-- **WHEN** a producer delay exhausts the queue before the end of a playing song
-- **THEN** the missing output is zero-filled, starvation and missing frames are reported, and recovery continues from the next unconsumed musical frame without replaying stale audio after a new prime or a complete short remainder, not upon the first late block
-
-#### Scenario: Seek during starvation
-
-- **WHEN** the listener changes position before the queue has recovered
-- **THEN** the played cursor held during the gap, but missing output continued to accumulate, including the last partial reporting interval
-- **AND** subsequent seeks retain those counts exactly once; a new song starts with fresh counters
+- **WHEN** the score alone or the cumulative rendered frames including tails exceed 33554432 stereo frames
+- **THEN** preparation fails explicitly and drops the partial result without lowering the rate, cutting releases or streaming instead

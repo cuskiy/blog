@@ -1,7 +1,7 @@
 # MIDI player
 
 Serve the player directory as a unit under any base path on HTTPS or
-localhost. Serve JavaScript as a module and both WASM files as
+localhost. Serve JavaScript as a module and the renderer WASM file as
 `application/wasm`. Firefox 161 or later; no cross-origin isolation, shared
 memory, service worker or native synthesizer. The public entry is index.js;
 ship the companion files beside it. See [dependencies](DEPENDENCIES.md).
@@ -15,7 +15,7 @@ or bank-specific effects.
 ## Build and distribution
 
 At the checkout root, run `nix build .#player -o result-player`.
-Nix resolves the pinned toolchain and dependencies and packages both WASM modules and the ES bindings. Run
+Nix resolves the pinned toolchain and dependencies and packages the WASM renderer and the ES bindings. Run
 `nix flake check --no-update-lock-file` before distribution for strict
 checks, tests and a relink from the shipped sources. Copy
 **all** of `result-player/`, including SHA256SUMS, notices.txt and
@@ -86,15 +86,19 @@ await player.play({ soundFont: sf3, midi });
   fresh bytes for another bank attempt. A malformed score leaves the
   prepared bank available.
 - Call `activate()` during a user gesture before waiting for downloads.
-  `play(pair)` resolves at playback start after priming, not at completion.
+  `play(pair)` resolves when the entire rendered performance has been
+  scheduled, not when the last note finishes.
   Observe `onState` for state transitions including `ended`. Leading rests
   count as playback. Rejected promises identify the cause in `error.code`;
   `onError` reports failures outside pending commands.
-- `await player.pause()` stops consumption without draining. The unplayed
-  queue, including a partial block or final tail, stays intact.
+- `await player.pause()` suspends the audio clock and holds the remaining
+  schedule, including any release past the score end.
   `await player.play()` resumes or replays from the beginning after completion.
   For a new song, `await player.setMidi(midi)` then `await player.play()`.
+  `setMidi` resolves after rendering, without starting playback.
   A newer selection cancels an outstanding command with AbortError.
+  Call `player.clearMidi()` before fetching another song to stop the
+  current render or playback immediately and keep the prepared bank.
 - `clearSoundFont()` silences and releases the bank immediately, retaining
   MIDI and play intent. Call it before awaiting new media. After activation,
   `setSoundFont(sf3)` loads a bank alone or restarts retained MIDI at frame
@@ -108,27 +112,24 @@ await player.play({ soundFont: sf3, midi });
   `setSoundFont(sf3)`, set the latest MIDI and call `play()` only if
   requested. A previous song cannot briefly restart during the switch.
 - `setVolume(gain)` sets a finite linear gain from 0 to 1 on both output
-  channels. Default 1. A short ramp affects queued audio too; muted playback
-  still advances. The optional score estimate and its API are removed.
+  channels. Default 1. A shared GainNode ramps changes over 5 ms during
+  playback. Muting does not stop the clock or change the stored samples.
 - `await player.seek(seconds)` seeks within [0, durationFrames / sampleRate]
   while ready, playing, paused or ended. A seek preserves play intent.
-  Recent stereo blocks are reused. Earlier positions rebuild the sampler
-  from the beginning; later positions render forward silently. Another
+  Every position uses cached audio, including backward seeks. Another
   seek supersedes the first. Wait for completion or handle AbortError.
   `onProgress(stats)` reports absolute played and rendered frame positions.
   Release tails may run past the end of the score.
 - For a louder range, use `createPlayer({ boost: 3 })`. A finite multiplier
-  from 1 to 64 sets full-scale gain. At 3× boost, volume 1/3 requests unity and
-  1 requests +9.54 dB before protection, not three times the perceived
-  loudness. Boolean `true` still selects 2×; `false` or omission selects
-  unity. Invalid multipliers throw an input error at creation.
-  The Rust sink looks ahead in already queued audio
-  and limits both channels together to target a 0.98 sample peak. It does
-  not measure inter-sample peaks or normalize songs. The ordinary player
-  does not apply gain protection to unboosted unity output.
-- `stats()` returns a frozen snapshot
-  including gaps, queued minimum (null until observed), played frames and
-  memory high-water marks. WASM memory includes much more than decoded PCM.
+  from 1 to 64 sets the gain at render time. Boolean `true` selects 2×;
+  `false` or omission selects unity. Invalid multipliers throw at creation.
+  Above unity, the renderer limits both channels together to target a
+  0.98 sample peak. It does not measure inter-sample peaks or normalize
+  songs. The manual volume scales the protected mix, so a 3× boost at
+  one-third volume reproduces unity only where no limiting was needed.
+- `stats()` returns a frozen snapshot of the device rate, score length,
+  rendered and played frames, render timing and memory high-water marks.
+  WASM memory and the browser's rendered audio are separate allocations.
 - `dispose()` returns one cleanup promise and is terminal. A host must cancel
   its own I/O and prevent stale responses from initiating new commands.
 
@@ -137,42 +138,36 @@ await player.play({ soundFont: sf3, midi });
 Keep one player for a playlist. Song and bank replacements reuse one
 audio context and stereo output, not the previous audio. Clearing or
 changing a bank disconnects immediately and terminates its renderer.
-Dispose when leaving the page, not on every selection. Closing a context
-releases the device but does not guarantee immediate garbage collection
-of worklet objects in Firefox.
+Dispose when leaving the page, not on every selection. Replace the whole
+release together; private Worker messages and the WASM ABI have changed.
 
-The byte API is unchanged. Pass just the gain to `setVolume`. Unlike the original candidate, pause no
-longer plays through the queue. Wait for `ended`, not `pause()`, if
-completion matters. On a bank change, call `clearSoundFont()` before
-starting your download; on a song-only change use `setMidi()`. Replace
-the entire release together. Internal Worker and worklet protocols
-are private and must not be mixed across builds.
+Playback waits for all notes and releases. During `preparing`, compare
+`renderedFrames` with `durationFrames` for approximate progress. Reaching
+the score length does **not** mean the tail is complete. Wait for the
+command to resolve. Progress renews a 30-second inactivity timeout.
+Rendering can take longer than real time and uses up to 256 MiB for the
+current song's stereo float audio (33,554,432 frames including releases,
+about 699 seconds at 48 kHz). This is not a total memory limit. An oversized
+score or tail rejects with `length`; choose a shorter piece. Nothing is
+played or truncated. The prepared bank can still be reused.
 
-At 48 kHz playback starts with 57 × 1024 frames (1.216 s of music, not
-a fixed wall-clock delay) or the complete remainder. The producer works
-ahead to 152 blocks, retains 304 including these and can predict samples
-2 seconds ahead. After starvation, `buffering` holds until the same
-start threshold. `interrupted` signals a non-running context during
-playback; call `play()` from a gesture if it does not resume. Controls do not wait behind
-the reserve. A queue cannot compensate indefinitely for a machine
-rendering more slowly than real time.
+Every remaining AudioBuffer is scheduled once against the same audio
+clock using a separate AudioBufferSourceNode. A seek or replay replaces
+the one-shot sources, not the buffers. Only the current final source
+signals `ended`. If `interrupted` persists, call `play()` from a gesture.
+Use `playedFrames` as a position estimate, not a device delivery counter.
+The former `buffering` state and queue statistics (`underruns`,
+`missingFrames`, `minimumQueuedFrames`) no longer exist.
 
-Use `stats()` for diagnostics, not a sample-accurate UI clock. At 48 kHz,
-divide frame counts by 48 for milliseconds. `playedFrames` tracks position,
-including seeks, rests and muted playback. `underruns` counts contiguous
-starvation episodes and `missingFrames` their total length. Silence is
-inserted without skipping ahead. `minimumQueuedFrames` includes early
-refills but excludes intentional final drain. `longestRenderMs` and
-`longestPredictionMs` are individual calls, not scheduler delay. A
-`cacheMisses` increase means synchronous decoding, not necessarily a gap.
 For activation failure retry on a new gesture, for a MIDI error replace
 the score, and for an output or timeout failure submit fresh bank bytes.
-A capacity error may require a less demanding arrangement or bank.
+A sample-cache capacity error may require a less demanding bank or score.
 
 ## Supported media
 
 Type 0/1 MIDI, metrical and SMPTE timing, up to 256 tracks, 500000 events
-and four hours. Channel events, tempo, GM/GM2, GS and XG resets, unity
+and four hours for parsing, subject to the shorter rendered-audio limit
+above. Channel events, tempo, GM/GM2, GS and XG resets, unity
 master volume and centered balance. An otherwise valid Note On with
 over-range velocity 128–159 saturates to 127; see saturatedVelocities.
 Other unsupported system commands are rejected.

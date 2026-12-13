@@ -36,7 +36,7 @@ export const catalog = {
       file: "MuseScore_General.sf3",
       label: "MuseScore General",
       shortLabel: "MuseScore",
-      note: "保留原曲配器，呈现弦乐、吉他和鼓等音色。",
+      note: "通用音源，涵盖大多数常见乐器。",
       attribution: "MuseScore_General.txt",
     },
     {
@@ -44,7 +44,7 @@ export const catalog = {
       file: "SalamanderGrandPiano.sf3",
       label: "Salamander Grand Piano",
       shortLabel: "Salamander",
-      note: "Yamaha C5 演奏所有声部，包括鼓。",
+      note: "用钢琴演奏整首曲子。",
       attribution: "SalamanderGrandPiano.txt",
     },
   ],

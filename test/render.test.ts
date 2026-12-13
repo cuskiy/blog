@@ -163,7 +163,7 @@ describe("musicPage", () => {
     });
     assert.match(html, /data-sound-font="other" aria-pressed="true" disabled/u);
     assert.match(html, /A &amp; B（署名与许可）/u);
-    assert.doesNotMatch(html, /MuseScore|Salamander|音源说明|包括鼓/u);
+    assert.doesNotMatch(html, /MuseScore|Salamander|音源说明|用钢琴演奏/u);
   });
   it("leads with the player and separates a credited title from its artist", () => {
     const html = musicPage([{ file: "a.mid", title: "One - Two", artist: "A & B", soundFont: "musescore" }], assets);
@@ -203,8 +203,6 @@ describe("musicPage", () => {
     assert.ok(html.indexOf("data-sound-font") < html.indexOf("data-track"));
     assert.match(html, /data-track="solo\.mid" data-recommended-font="salamander" disabled/);
     assert.match(html, /data-track="band\.mid" data-recommended-font="musescore" disabled/);
-    assert.match(html, /弦乐、吉他和鼓/u);
-    assert.match(html, /Yamaha C5/u);
     assert.match(html, /data-mode="stop" aria-pressed="true" disabled/u);
     assert.match(html, /data-mode="repeat" aria-pressed="false" disabled/u);
     assert.match(html, /data-mode="next" aria-pressed="false" disabled/u);
@@ -216,8 +214,8 @@ describe("musicPage", () => {
     assert.doesNotMatch(html, /<details|<summary/u);
     const cards = [...html.matchAll(/<button [^>]*data-sound-font="([^"]+)"[^>]*>([^]*?)<\/button>/gu)];
     assert.match(cards[0]?.[2] ?? "", /自动[^]*推荐/u);
-    assert.match(cards[1]?.[2] ?? "", /MuseScore General[^]*弦乐、吉他和鼓/u);
-    assert.match(cards[2]?.[2] ?? "", /Salamander Grand Piano[^]*Yamaha C5/u);
+    assert.match(cards[1]?.[2] ?? "", /MuseScore General[^]*通用音源，涵盖大多数常见乐器/u);
+    assert.match(cards[2]?.[2] ?? "", /Salamander Grand Piano[^]*用钢琴演奏整首曲子/u);
     assert.match(html, /role="group" aria-label="播放器"/u);
     for (const action of ["上一首", "播放", "下一首"]) {
       assert.ok(html.includes(`aria-label="${action}" disabled><svg`));
@@ -228,7 +226,6 @@ describe("musicPage", () => {
     assert.match(html, /id="music-settings" popover[^]*?data-mode="stop"[^]*?id="volume"/u);
     assert.match(html, /data-play [^]*?id="seek" aria-label="播放进度" type="range"[^>]* disabled/u);
     assert.match(html, /<noscript>[^]*?音乐播放需要 JavaScript/u);
-    assert.match(html, /包括鼓/);
     assert.match(html, /href="\/assets\/soundfont\/credits\.txt"/);
     assert.equal(html.match(/class="music-status" role="status"/gu)?.length, 5);
     assert.match(html, /data-storage-note role="status" hidden/);

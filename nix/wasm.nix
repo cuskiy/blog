@@ -38,7 +38,7 @@ in
 
       installPhase = ''
         runHook preInstall
-        install -Dm644 -t "$out" target/${target}/release/midi_{render,sink}.wasm
+        install -Dm644 -t "$out" target/${target}/release/midi_render.wasm
         runHook postInstall
       '';
     };

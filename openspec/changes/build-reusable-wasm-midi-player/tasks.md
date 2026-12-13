@@ -125,3 +125,21 @@ Superseded (6.1, not run to completion): listening and browser acceptance are ou
 - [x] 8.4 Bound lookahead, retain recent PCM for seeking, replay older state exactly and re-prime after starvation. Handle cancellation, output interruption and progress.
 - [x] 8.5 Migrate credits; expose a native settings popover and a playable/rendered timeline with deferred seek and visible recovery.
 - [x] 8.6 Check code, specs, tests, installed packages, offline signals, isolated Firefox playback, overload, interaction and teardown. Document results and handoff.
+
+## 9. MIDI articulation and tuning (source and fixtures only)
+
+- [x] 9.1 Pair overlapping strikes across layers and pedals; isolate key pressure and channel resets.
+- [x] 9.2 Preserve controller state per RP-015 and implement per-channel RPN 0–2 data entry and relative adjustments.
+- [x] 9.3 Add generated regression cases for release, reset, pressure and tuning without running them.
+
+## 10. Playback under load and mix clarity (source and fixtures only)
+
+- [x] 10.1 Smooth starvation boundaries in the stereo sink without changing transport, normal gain or counters. Reuse the callback queue snapshot and transfer list. Cover split callbacks, refill, drain and reset.
+- [x] 10.2 Avoid redundant per-frame pitch and modulation work while preserving sample selection, active controls and voice timing.
+- [x] 10.3 Accumulate voices in double precision, bypass dormant effects, focus the wet stereo image and reuse the sampler's interpolation for chorus. Add signal and tail fixtures without running them.
+
+## 11. Complete render before playback (source and fixtures only)
+
+- [x] 11.1 Render the complete protected stereo mix in a cancellable Worker with bounded transfers, a 256 MiB output limit and one Rust WASM module. Migrate offline fixtures and release inventory.
+- [x] 11.2 Schedule cached blocks with native sources and one volume node. Preserve activation, pause, time, seek, replay, cancellation, replacement and final-tail completion.
+- [x] 11.3 Surface render progress and capacity errors in both hosts, update integration and release docs and add transport regression coverage. Leave execution for separate authorization.

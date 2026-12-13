@@ -16,10 +16,15 @@ function mount(button: HTMLButtonElement, status: HTMLOutputElement): void {
   }
   const player = createPlayer({
     onError: report,
+    onProgress({ renderedFrames, durationFrames }) {
+      if (signal.aborted || player.state !== "preparing" || !durationFrames) return;
+      const percent = Math.floor((100 * renderedFrames) / durationFrames);
+      status.value = percent < 100 ? `Rendering ${percent}%` : "Rendering release…";
+    },
     onState(state) {
       if (signal.aborted) return;
       if (state === "playing") button.textContent = "Pause";
-      else if (state === "paused") button.textContent = "Resume";
+      else if (state === "paused" || state === "interrupted") button.textContent = "Resume";
       else if (state === "ended") button.textContent = "Replay";
       else return;
       status.value = state;
@@ -28,8 +33,9 @@ function mount(button: HTMLButtonElement, status: HTMLOutputElement): void {
   async function toggle(): Promise<void> {
     button.disabled = true;
     try {
-      if (player.state === "playing") await player.pause();
-      else if (player.state === "paused" || player.state === "ended") await player.play();
+      const state = player.state;
+      if (state === "playing") await player.pause();
+      else if (state === "paused" || state === "ended" || state === "interrupted") await player.play();
       else {
         status.value = "Loading music…";
         await player.activate();

@@ -52,14 +52,16 @@ the checkout's `dist/`.
 ## Music room
 
 The music room uses the [standalone player](player/README.md). Its pure Rust
-SoundFont sampler, MIDI scheduler and stereo sink compile to the same pair
-of WebAssembly modules used by the demo. The first
-track or manual bank click activates audio before download. No SF3 is
-requested on page open. The worker renders on demand; the worklet consumes
-the stereo mix. Pause holds the unplayed queue, including release tails.
+SoundFont sampler, MIDI scheduler and linked peak protection compile to
+the same WebAssembly module used by the demo. The first track or manual
+bank click activates audio before download. No SF3 is requested on page
+open. A worker renders the entire selection, including its release, before
+playback. Switching songs cancels unfinished work. Only the current song's
+stereo audio is kept, up to 256 MiB (about 11:39 at 48 kHz). Longer
+performances report an error rather than starting a partial song.
 
 For an opt-in device-free comparison, run `node scripts/sampler/offline.ts
-RELEASE_DIR SCALAR_DIR` with the two WASM pairs. The script creates a short
+RELEASE_DIR SCALAR_DIR` with the two renderer builds. The script creates a short
 score, enumerates the catalog, and limits each child to ten seconds. It is
 not part of the build, preview or player.
 
@@ -86,11 +88,12 @@ without wrapping. The playlist buttons use the same play/pause state.
 Set each literal `title` and optional `artist` independently. Drag the timeline
 to preview a time; releasing seeks. Darker ink marks playback in light mode,
 lighter ink in dark mode. The intermediate tone shows rendered progress.
-An older position may need silent re-rendering. Paused seeks stay paused.
+After rendering, Web Audio schedules the complete performance. Seeking,
+resuming and replaying use the same audio. Paused seeks stay paused.
 
 Open playback settings for mode and volume. Volume starts at 100% (9×
-before linked peak protection). At 50% both channels request the former
-full-scale gain of 4.5×; 0% mutes without pausing. The default mode stops
+before linked peak protection). At 50% the protected mix plays at half
+amplitude; 0% mutes without pausing. The default mode stops
 at the end of a song. Repeat restarts it; sequential playback ends
 at the last song without wrapping. Only natural completion advances.
 Mode and volume are local to this page. See

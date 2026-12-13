@@ -4,7 +4,8 @@ Rust and Cargo 1.100.1, edition 2024, wasm32-unknown-unknown with SIMD.
 Build from the blog checkout with `nix build .#player`. The flake pins
 nixpkgs and rust-overlay, and reads rust-toolchain.toml. Nix imports the
 npm and Cargo locks and vendors the unmodified Rust crates. The renderer owns
-the region, voice and cache lifetimes; the output module owns the final gain.
+regions, voices, sample caching and linked peak protection. A native Web Audio
+GainNode controls the volume of the finished stereo mix.
 
 ## Source and distribution inventory
 
@@ -25,14 +26,14 @@ resolved browser graph, not ranges. No native or system audio libraries.
 | ogg 0.8.0                                     | BSD-3-Clause     | Retain copyright, conditions and disclaimer with binaries and sources. No endorsement. |
 | byteorder 1.5.1, tinyvec 1.13.3               | MIT              | Defaults, plus tinyvec alloc. Retain MIT notices.                                      |
 
-The sink uses dasp_sample and Rust's standard library. Include Rust's distribution
+Include Rust's distribution
 copyright and license notices for the pinned standard library
 ([source](https://github.com/rust-lang/rust/tree/1.100.1)).
 Keep SoundFont licenses separate from software licenses.
 
 The blog flake's `checks` include the player's `passthru.tests.relink`.
 This checks the recipes and pins in the shipped source archive, rebuilds
-both WASM modules from its extracted workspace, then compares their bytes
+the WASM module from its extracted workspace, then compares its bytes
 to the installed release. It does not replace the offline edit exercise.
 
 ## dasp_sample (MIT)
@@ -94,7 +95,7 @@ The accompanying source.tar.gz is part of this release, not an optional
 upstream link. Keep it and notices.txt with the binaries. You may modify
 the libraries, relink the application for your own use and reverse engineer
 it to debug those changes. The browser talks to WASM through the published
-modules' exports; no signature check or proprietary tool is needed.
+module's exports; no signature check or proprietary tool is needed.
 
 1. Check `sha256sum -c SHA256SUMS` in the player directory. Unpack
    source.tar.gz into an empty directory outside any Git tree and enter
@@ -112,7 +113,7 @@ modules' exports; no signature check or proprietary tool is needed.
    between preparation and offline work; a result link alone does not
    protect build dependencies from garbage collection. For another machine
    stage these inputs on that machine before disconnecting.
-3. Edit render/src or sink/src directly. To modify a dependency, copy its
+3. Edit render/src directly. To modify a dependency, copy its
    directory from vendor into `overrides/` at the root of the unpacked tree.
    Add a `[patch.crates-io]` entry in Cargo.toml, for example
    `freeverb = { path = "overrides/freeverb-0.2.0" }`.
@@ -121,7 +122,7 @@ modules' exports; no signature check or proprietary tool is needed.
    includes `overrides/`. Do not replace the original release.
 4. Run `nix build --offline --no-update-lock-file .#relink`. Cargo uses
    `--frozen` and the included .cargo/config.toml and vendor directory.
-   Copy `result/midi_render.wasm` and `result/midi_sink.wasm` into a
+   Copy `result/midi_render.wasm` into a
    writable copy of the matching release. Recompute hashes and use a new
    URL. No JS or media change is needed for ABI-compatible changes.
    Keep notices and matching modified sources with redistributed binaries.

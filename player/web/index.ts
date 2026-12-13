@@ -1,5 +1,5 @@
-import { queueSize } from "./protocol.ts";
-import type { Control, Failure, Meter, Notice, Output, Reply, Request, Resources, Tag } from "./protocol.ts";
+import { channels, chunk, maxFrames } from "./protocol.ts";
+import type { Failure, Reply, Request, Resources } from "./protocol.ts";
 
 export type State =
   | "empty"
@@ -7,7 +7,6 @@ export type State =
   | "bank-ready"
   | "ready"
   | "seeking"
-  | "buffering"
   | "interrupted"
   | "playing"
   | "paused"
@@ -18,7 +17,8 @@ export type { Failure };
 export interface PlayerError extends Error {
   readonly code: Failure;
 }
-export interface PlaybackStats extends Meter, Resources {
+export interface PlaybackStats extends Resources {
+  readonly playedFrames: number;
   readonly sampleRate: number;
   readonly durationFrames: number;
 }
@@ -32,6 +32,7 @@ export interface MidiPlayer {
   activate(): Promise<void>;
   clearSoundFont(options?: { readonly forgetMidi?: boolean }): Promise<void>;
   setSoundFont(sf3: ArrayBuffer): Promise<void>;
+  clearMidi(): void;
   setMidi(midi: ArrayBuffer): Promise<void>;
   play(input?: Pair): Promise<void>;
   pause(): Promise<void>;
@@ -68,9 +69,6 @@ const empty: PlaybackStats = {
   sampleRate: 0,
   durationFrames: 0,
   renderedFrames: 0,
-  underruns: 0,
-  missingFrames: 0,
-  minimumQueuedFrames: null,
   playedFrames: 0,
   peakDecodedBytes: 0,
   peakPinnedBytes: 0,
@@ -84,9 +82,16 @@ const empty: PlaybackStats = {
 };
 
 interface Command {
+  readonly id: number;
   readonly kind: "bank" | "song" | "play" | "pause" | "seek";
   readonly result: PromiseWithResolvers<void>;
   timer: number;
+}
+
+interface Schedule {
+  readonly sources: AudioBufferSourceNode[];
+  readonly originFrame: number;
+  readonly offset: number;
 }
 
 export function createPlayer(options?: {
@@ -107,50 +112,55 @@ export function createPlayer(options?: {
   let wake: PromiseWithResolvers<void> | undefined;
   let wakeTimer: number | undefined;
   let unlocked = false;
-  let modules: Promise<WebAssembly.Module> | undefined;
+  let volume: GainNode | undefined;
   let worker: Worker | undefined;
-  let node: AudioWorkletNode | undefined;
-  let binding: PromiseWithResolvers<void> | undefined;
-  let connected = false;
-  let buffering = false;
-  let refillTimer: number | undefined;
-  let sink: WebAssembly.Module | undefined;
   let midi: ArrayBuffer | undefined;
-  let wantsPlay = false;
   let prepared = false;
+  let wantsPlay = false;
   let pending: Command | undefined;
   let closing: Promise<void> | undefined;
-  let bank = 0;
-  let song = 0;
-  let seq = 0;
+  let sequence = 0;
+  const buffers: AudioBuffer[] = [];
+  let stored = 0;
+  let schedule: Schedule | undefined;
+  let ticker: number | undefined;
+
+  function snapshotStats(): PlaybackStats {
+    if (schedule && audio) {
+      const frame = Math.round(audio.currentTime * stats.sampleRate) - schedule.originFrame;
+      const playedFrames = Math.min(stored, Math.max(schedule.offset, frame));
+      if (playedFrames !== stats.playedFrames) stats = { ...stats, playedFrames };
+    }
+    return Object.freeze(stats);
+  }
 
   function progress(): void {
     if (!options?.onProgress) return;
-    const snapshot = Object.freeze(stats);
+    const current = snapshotStats();
     queueMicrotask(() => {
-      if (stats === snapshot && state !== "disposed") options.onProgress?.(snapshot);
+      if (stats === current && state !== "disposed") options.onProgress?.(current);
     });
   }
+
   function live(): void {
     if (state === "disposed") throw failure("disposed", "Create a new MIDI player");
   }
+
   function transition(next: State): void {
     if (state === next) return;
     state = next;
-    // An observer can issue a new command, but cannot interrupt this transition.
+    window.clearInterval(ticker);
+    if (next === "playing" && options?.onProgress) ticker = window.setInterval(progress, 100);
     queueMicrotask(() => {
-      if (state !== "disposed" || next === "disposed") options?.onState?.(next);
+      if (state === next) options?.onState?.(next);
     });
-  }
-  function tag(): Tag {
-    return { bank, song, seq };
-  }
-  function matches(t: Tag): boolean {
-    return t.bank === bank && t.song === song && t.seq === seq;
   }
 
   function activate(): Promise<void> {
     if (state === "disposed") return Promise.reject(failure("disposed", "Create a new MIDI player"));
+    // An already unlocked, deliberately suspended graph belongs to play(),
+    // not to an activation gesture for a future download.
+    if (schedule && !wantsPlay) return Promise.resolve();
     if (wake !== undefined) return wake.promise;
     const request: PromiseWithResolvers<void> = Promise.withResolvers();
     wake = request;
@@ -167,14 +177,23 @@ export function createPlayer(options?: {
       if (!audio) {
         const context = new AudioContext({ latencyHint: "playback" });
         audio = context;
+        volume = context.createGain();
+        volume.gain.value = gain;
+        volume.connect(context.destination);
         context.onstatechange = () => {
-          if (audio !== context || !connected || !wantsPlay) return;
+          if (audio !== context) return;
           if (context.state === "closed") {
+            audio = undefined;
+            volume = undefined;
+            unlocked = false;
             fail(failure("output", "Audio context closed"));
-          } else if (context.state !== "running") {
+            return;
+          }
+          if (!schedule || !wantsPlay) return;
+          if (context.state !== "running") {
             transition("interrupted");
           } else if (state === "interrupted") {
-            transition(buffering ? "buffering" : "playing");
+            transition("playing");
           }
         };
       }
@@ -195,256 +214,220 @@ export function createPlayer(options?: {
     return request.promise;
   }
 
+  function stop(): void {
+    if (!schedule) return;
+    const { sources } = schedule;
+    schedule = undefined;
+    for (const source of sources) {
+      source.onended = null;
+      source.stop();
+      source.disconnect();
+    }
+  }
+
   function releaseSong(): void {
-    window.clearTimeout(refillTimer);
-    buffering = false;
-    if (!binding) return;
-    binding.resolve();
-    binding = undefined;
-    if (connected) node?.disconnect();
-    connected = false;
-    node?.port.postMessage({ type: "stop" } satisfies Control);
+    if (prepared && pending && state === "preparing") {
+      worker?.postMessage({ type: "cancel", id: pending.id } satisfies Request);
+    }
+    stop();
+    buffers.length = 0;
+    stored = 0;
+    stats = empty;
   }
-  function releaseNode(): void {
-    releaseSong();
-    const active = node;
-    node = undefined;
-    if (active === undefined) return;
-    active.onprocessorerror = null;
-    active.port.onmessage = null;
-    active.port.onmessageerror = null;
-    active.port.postMessage({ type: "close" } satisfies Control);
-    active.port.close();
-  }
+
   function releaseBank(): void {
-    bank++;
-    prepared = false;
-    releaseSong();
     worker?.terminate();
     worker = undefined;
-    sink = undefined;
+    prepared = false;
+    releaseSong();
   }
+
   function settle(error?: Error): void {
     const cmd = pending;
     pending = undefined;
-    if (cmd === undefined) return;
+    if (!cmd) return;
     window.clearTimeout(cmd.timer);
     if (error === undefined) cmd.result.resolve();
     else cmd.result.reject(error);
   }
+
   function fail(error: PlayerError): void {
     const notify = pending === undefined;
-    if (error.code === "midi" && prepared) {
+    if ((error.code === "midi" || error.code === "length") && prepared) {
       releaseSong();
       midi = undefined;
       wantsPlay = false;
       transition("bank-ready");
     } else {
       releaseBank();
-      if (error.code === "output" || error.code === "timeout") releaseNode();
       transition("failed");
     }
     settle(error);
     if (notify) options?.onError?.(error);
   }
+
   function deadline(): number {
     return window.setTimeout(() => {
-      fail(failure("timeout", "MIDI preparation timed out. Reload the bank."));
+      fail(failure("timeout", "MIDI operation stalled. Reload the bank."));
     }, 30000);
   }
+
   function begin(kind: Command["kind"]): Command {
     settle(abort());
-    seq++;
-    pending = { kind, result: Promise.withResolvers(), timer: deadline() };
+    pending = { kind, id: ++sequence, result: Promise.withResolvers(), timer: deadline() };
     return pending;
   }
+
   function post(message: Request, transfer: Transferable[] = []): void {
     if (!worker) throw failure("state", "Load a SoundFont first");
     worker.postMessage(message, transfer);
   }
 
-  function suspend(id: Tag): void {
-    // Submit suspension before notifying the caller. A subsequent resume
-    // is ordered after it even when the context still reads "running".
-    void audio?.suspend().catch((cause: unknown) => {
-      if (matches(id)) fail(failure("output", "Cannot suspend audio", cause));
-    });
-  }
-
-  function notice(data: Notice): void {
-    if (!binding || data.bank !== bank || data.song !== song) return;
-    // Binding is per song; a play command can already have a newer sequence.
-    if (!matches(data) && data.type !== "bound" && data.type !== "ended") return;
-    const { underruns, missingFrames, minimumQueuedFrames, playedFrames } = data.meter;
-    const minimum = stats.minimumQueuedFrames;
-    stats = {
-      ...stats,
-      playedFrames,
-      underruns,
-      missingFrames,
-      minimumQueuedFrames:
-        minimum === null || minimumQueuedFrames === null
-          ? (minimum ?? minimumQueuedFrames)
-          : Math.min(minimum, minimumQueuedFrames),
-    };
-    progress();
-    if (data.type === "bound") {
-      binding.resolve();
-      return;
+  // A source is single-use, its AudioBuffer is not. Build the graph before
+  // sampling the clock, then schedule every boundary from integer frames.
+  function scheduleFrom(context: AudioContext, output: GainNode, offset: number): void {
+    const sources: AudioBufferSourceNode[] = [];
+    // Only the last buffer can be short, even when seeking near a seam.
+    const index = Math.floor(offset / chunk);
+    let skipped = index * chunk;
+    let started = 0;
+    try {
+      for (const buffer of buffers.slice(index)) {
+        const source = context.createBufferSource();
+        sources.push(source);
+        source.buffer = buffer;
+        source.connect(output);
+      }
+      const last = sources.at(-1);
+      if (!last) throw new Error("No remaining audio");
+      const rate = context.sampleRate;
+      const originFrame = Math.ceil(context.currentTime * rate) + Math.ceil(rate * 0.03) - offset;
+      const active = { sources, originFrame, offset };
+      last.onended = () => {
+        if (schedule !== active) return;
+        schedule = undefined;
+        last.onended = null;
+        for (const source of sources) source.disconnect();
+        stats = { ...stats, playedFrames: stored };
+        wantsPlay = false;
+        progress();
+        transition("ended");
+        settle();
+      };
+      for (const source of sources) {
+        const buffer = source.buffer;
+        if (!buffer) throw new Error("Missing audio buffer");
+        const first = Math.max(skipped, offset);
+        source.start((originFrame + first) / rate, (first - skipped) / rate);
+        started++;
+        skipped += buffer.length;
+      }
+      schedule = active;
+    } catch (error) {
+      for (const [i, source] of sources.entries()) {
+        source.onended = null;
+        if (i < started) source.stop();
+        source.disconnect();
+      }
+      throw error;
     }
-    if (data.type === "meter") return;
-    const next = data.type;
-    window.clearTimeout(refillTimer);
-    buffering = next === "buffering";
-    if (next === "buffering") {
-      transition(next);
-      refillTimer = deadline();
-      return;
-    }
-    transition(next);
-    if (next === "playing") {
-      settle();
-      return;
-    }
-    wantsPlay = false;
-    if (next === "ended") releaseSong();
-    suspend(data);
-    settle();
   }
 
-  function createOutput(context: AudioContext, processorOptions: Output): AudioWorkletNode {
-    const output = new AudioWorkletNode(context, "midi-stereo", {
-      numberOfInputs: 0,
-      numberOfOutputs: 1,
-      outputChannelCount: [2],
-      processorOptions,
-    });
-    output.onprocessorerror = output.port.onmessageerror = () => {
-      if (node === output) fail(failure("output", "Audio processor stopped. Reload the bank."));
-    };
-    output.port.onmessage = ({ data }: MessageEvent<Notice>) => {
-      if (node === output) notice(data);
-    };
-    return output;
-  }
-
-  function submitSong(): void {
-    if (!audio || !sink || !midi) throw failure("state", "Both a bank and MIDI are required");
-    releaseSong();
-    song++;
-    stats = { ...empty, sampleRate: audio.sampleRate };
-    progress();
-    const { prime, depth } = queueSize(audio.sampleRate);
-    node ??= createOutput(audio, { module: sink, depth, prime, boost });
-    binding = Promise.withResolvers();
-    post({ ...tag(), type: "song", data: midi, depth });
-  }
-
-  function transport(type: "play" | "pause"): void {
-    if (!node) throw failure("state", "Prepare a song first");
-    const command = { ...tag(), type };
-    // Neither pause nor resume waits behind a busy producer or its EOF.
-    node.port.postMessage(command satisfies Control);
-    post(command);
-  }
-
-  function start(): void {
-    const id = tag();
-    const current = binding;
-    if (!current) {
-      fail(failure("output", "Missing audio session"));
-      return;
-    }
-    // A suspended context must resume before the worklet can acknowledge
-    // reset. Never reconnect while it could still hold the previous song.
-    void Promise.all([activate(), current.promise]).then(
+  function start(cmd: Command): void {
+    void activate().then(
       () => {
-        if (!matches(id) || binding !== current) return;
+        if (pending !== cmd) return;
         try {
           if (!wantsPlay) {
-            suspend(id);
             transition("paused");
             settle();
             return;
           }
-          if (!node || !audio) throw new Error("Missing audio output");
-          if (!connected) {
-            node.connect(audio.destination);
-            connected = true;
-          }
-          transport("play");
+          if (!audio || !volume) throw new Error("Missing audio context");
+          if (!schedule) scheduleFrom(audio, volume, stats.playedFrames);
+          transition("playing");
+          progress();
+          settle();
         } catch (cause) {
-          fail(failure("output", "Cannot connect audio output", cause));
+          fail(failure("output", "Cannot schedule audio", cause));
         }
       },
       (cause: unknown) => {
-        if (matches(id)) fail(failure("activation", "Cannot start audio. Try another click.", cause));
+        if (pending === cmd) fail(failure("activation", "Cannot start audio. Try another click.", cause));
       },
     );
   }
 
+  function submitSong(cmd: Command): void {
+    if (!audio || !midi) throw failure("state", "Both a bank and MIDI are required");
+    stats = { ...empty, sampleRate: audio.sampleRate };
+    post({ type: "song", id: cmd.id, data: midi, boost });
+  }
+
   function receive(data: Reply): void {
-    if (data.bank !== bank || data.song !== song) {
-      if (data.type === "ready") data.port.close();
-      return;
-    }
-    if (data.type === "resources") {
-      if (pending?.kind === "seek" && data.resources.renderedFrames > stats.renderedFrames) {
-        window.clearTimeout(pending.timer);
-        pending.timer = deadline();
-      }
-      stats = {
-        ...stats,
-        ...data.resources,
-        longestRenderMs: Math.max(stats.longestRenderMs, data.resources.longestRenderMs),
-        longestPredictionMs: Math.max(stats.longestPredictionMs, data.resources.longestPredictionMs),
-      };
-      progress();
-      return;
-    }
-    // A producer failure is terminal for this song even if a control
-    // raced it. The bank and song checks above exclude obsolete failures.
+    const cmd = pending;
+    if (!cmd || cmd.id !== data.id) return;
     if (data.type === "error") {
       fail(failure(data.code, data.message));
       return;
     }
-    if (data.seq !== seq) return;
+    if (data.type === "bank-ready" || data.type === "score" || data.resources.renderedFrames > stats.renderedFrames) {
+      window.clearTimeout(cmd.timer);
+      cmd.timer = deadline();
+    }
     if (data.type === "bank-ready") {
       prepared = true;
-      if (midi !== undefined) {
-        submitSong();
-        return;
+      if (midi) submitSong(cmd);
+      else {
+        transition("bank-ready");
+        settle();
       }
-      transition("bank-ready");
-    } else {
-      if (!node || !binding) throw new Error("Missing audio output");
-      const { port, duration, frame } = data;
-      stats = { ...stats, durationFrames: duration, playedFrames: frame };
-      progress();
-      const seek = pending?.kind === "seek";
-      node.port.postMessage({ ...tag(), type: "connect", port, frame, gain, seek } satisfies Control, [port]);
-      if (wantsPlay) {
-        start();
-        return;
-      }
-      if (seek) suspend(data);
-      transition(pending?.kind === "song" ? "ready" : "paused");
+      return;
     }
-    settle();
+    if (data.type === "score") {
+      stats = { ...stats, durationFrames: data.duration };
+    } else {
+      stats = { ...stats, ...data.resources };
+      if (data.type === "pcm") {
+        const { frames, done } = data;
+        if (
+          !audio ||
+          frames < 0 ||
+          frames > chunk ||
+          (!done && frames !== chunk) ||
+          data.data.length !== channels * chunk ||
+          stored + frames !== stats.renderedFrames ||
+          stored + frames > maxFrames
+        )
+          throw new Error("Invalid rendered audio");
+        if (frames) {
+          const buffer = audio.createBuffer(channels, frames, audio.sampleRate);
+          for (let c = 0; c < channels; c++) {
+            buffer.copyToChannel(data.data.subarray(c * chunk, c * chunk + frames), c);
+          }
+          buffers.push(buffer);
+          stored += frames;
+        }
+        if (done) {
+          if (stored <= stats.durationFrames) throw new Error("Missing release tail");
+          progress();
+          if (wantsPlay) start(cmd);
+          else {
+            transition(cmd.kind === "song" ? "ready" : "paused");
+            settle();
+          }
+          return;
+        }
+      }
+    }
+    progress();
+    post({ type: "next", id: cmd.id });
   }
 
   async function install(bytes: ArrayBuffer, cmd: Command): Promise<void> {
     try {
       await activate();
       if (pending !== cmd || !audio) return;
-      const context = audio;
-      modules ??= Promise.all([
-        WebAssembly.compileStreaming(fetch(new URL("./midi_sink.wasm", import.meta.url))),
-        context.audioWorklet.addModule(new URL("./sink.js", import.meta.url)),
-      ]).then(([module]) => module);
-      const module = await modules;
-      if (pending !== cmd) return;
-      sink = module;
       const active = new Worker(new URL("./render.js", import.meta.url), { type: "module" });
       worker = active;
       active.onmessage = ({ data }: MessageEvent<Reply>) => {
@@ -452,20 +435,19 @@ export function createPlayer(options?: {
         try {
           receive(data);
         } catch (cause) {
-          fail(failure("output", "Cannot connect audio output", cause));
+          fail(failure("output", "Cannot prepare rendered audio", cause));
         }
       };
       active.onerror = active.onmessageerror = () => {
         if (worker === active) fail(failure("output", "Renderer stopped. Reload the bank."));
       };
-      post({ ...tag(), type: "bank", data: bytes, rate: context.sampleRate }, [bytes]);
+      post({ type: "bank", id: cmd.id, data: bytes, rate: audio.sampleRate }, [bytes]);
     } catch (cause) {
       if (pending !== cmd) return;
-      modules = undefined;
       fail(
         failure(
           unlocked ? "output" : "activation",
-          unlocked ? "Cannot load the player modules" : "Allow audio and try another click",
+          unlocked ? "Cannot load the renderer" : "Allow audio and try another click",
           cause,
         ),
       );
@@ -473,9 +455,8 @@ export function createPlayer(options?: {
   }
 
   function replace(bytes: ArrayBuffer): Promise<void> {
-    const cmd = begin("bank");
     releaseBank();
-    stats = empty;
+    const cmd = begin("bank");
     transition("preparing");
     void install(bytes, cmd);
     return cmd.result.promise;
@@ -488,9 +469,7 @@ export function createPlayer(options?: {
     get volume() {
       return gain;
     },
-    stats() {
-      return Object.freeze({ ...stats });
-    },
+    stats: snapshotStats,
     activate,
     async clearSoundFont(clear) {
       live();
@@ -500,7 +479,6 @@ export function createPlayer(options?: {
       }
       settle(abort());
       releaseBank();
-      stats = empty;
       transition("empty");
       return Promise.resolve();
     },
@@ -509,18 +487,28 @@ export function createPlayer(options?: {
       if (!unlocked) throw failure("activation", "Call activate() in a user gesture first");
       return replace(take(data));
     },
+    clearMidi() {
+      live();
+      if (!prepared) throw failure("state", "Wait for a bank before clearing MIDI");
+      releaseSong();
+      settle(abort());
+      midi = undefined;
+      wantsPlay = false;
+      transition("bank-ready");
+    },
     async setMidi(data) {
       live();
       if (!prepared) throw failure("state", "Wait for a bank before setting MIDI");
       const next = snapshot(data);
+      releaseSong();
       const cmd = begin("song");
       wantsPlay = false;
       midi = next;
       transition("preparing");
       try {
-        submitSong();
+        submitSong(cmd);
       } catch (cause) {
-        fail(failure("output", "Cannot connect audio output", cause));
+        fail(failure("output", "Cannot prepare MIDI", cause));
       }
       return cmd.result.promise;
     },
@@ -538,54 +526,64 @@ export function createPlayer(options?: {
         return replace(bytes);
       }
       if (state === "interrupted") return activate();
-      if (pending?.kind === "seek") {
-        wantsPlay = true;
-        return pending.result.promise;
+      if (pending && wantsPlay) return pending.result.promise;
+      if (!prepared || !midi || state === "preparing") {
+        throw failure("state", "Prepare both MIDI and a bank first");
       }
-      if (wantsPlay && pending !== undefined) return pending.result.promise;
-      if (!prepared || !midi || state === "preparing") throw failure("state", "Prepare both MIDI and a bank first");
-      if (wantsPlay && (state === "playing" || state === "buffering")) return;
+      if (wantsPlay && state === "playing") return;
+      if (state === "ended") stats = { ...stats, playedFrames: 0 };
       wantsPlay = true;
       const cmd = begin("play");
-      if (state === "ended") {
-        transition("preparing");
-        try {
-          submitSong();
-        } catch (cause) {
-          fail(failure("output", "Cannot replay MIDI", cause));
-        }
-      } else start();
+      start(cmd);
       return cmd.result.promise;
     },
     async pause() {
       live();
       if (pending?.kind === "pause") return pending.result.promise;
-      if (pending?.kind === "seek" && !connected) {
-        // There is no output to drain. Don't make a replacement song wait
-        // for a distant seek; the seek itself still owns its completion.
+      if (state === "preparing" && midi !== undefined) {
         wantsPlay = false;
         return;
       }
-      if (!prepared || !midi || state === "preparing") throw failure("state", "Wait for a song before pausing");
+      if (!prepared || !midi || !audio) throw failure("state", "Wait for a song before pausing");
       if (!wantsPlay) return;
-      const cmd = begin("pause");
       wantsPlay = false;
-      transport("pause");
+      const cmd = begin("pause");
+      // Keep the exact scheduled frame, even if currentTime is rounded for
+      // privacy. A superseded pause must not suspend a later play request.
+      const context = audio;
+      const suspended = wake
+        ? wake.promise.then(() => (pending === cmd ? context.suspend() : undefined))
+        : context.suspend();
+      void suspended.then(
+        () => {
+          if (pending !== cmd) return;
+          progress();
+          transition("paused");
+          settle();
+        },
+        (cause: unknown) => {
+          if (pending === cmd) fail(failure("output", "Cannot pause audio", cause));
+        },
+      );
       return cmd.result.promise;
     },
     async seek(seconds) {
       live();
-      if (!prepared || !midi || !node || !stats.sampleRate || state === "preparing")
+      if (!prepared || !midi || !stored || state === "preparing")
         throw failure("state", "Prepare a song before seeking");
       if (!Number.isFinite(seconds) || seconds < 0 || seconds > stats.durationFrames / stats.sampleRate)
         throw failure("input", "Seek time outside the score");
-      const frame = Math.round(seconds * stats.sampleRate);
       const cmd = begin("seek");
-      releaseSong();
-      song++;
-      binding = Promise.withResolvers();
-      transition("seeking");
-      post({ ...tag(), type: "seek", frame });
+      stop();
+      stats = { ...stats, playedFrames: Math.round(seconds * stats.sampleRate) };
+      progress();
+      if (wantsPlay) {
+        transition("seeking");
+        start(cmd);
+      } else {
+        transition("paused");
+        settle();
+      }
       return cmd.result.promise;
     },
     async setVolume(value) {
@@ -593,7 +591,15 @@ export function createPlayer(options?: {
       if (!Number.isFinite(value) || value < 0 || value > 1)
         throw failure("input", "Volume must be a number from zero to one");
       gain = value;
-      node?.port.postMessage({ type: "volume", gain } satisfies Control);
+      if (audio && volume) {
+        const now = audio.currentTime;
+        const param = volume.gain;
+        const current = param.value;
+        param.cancelScheduledValues(now);
+        const ramp = schedule && wantsPlay;
+        param.setValueAtTime(ramp ? current : gain, now);
+        if (ramp) param.linearRampToValueAtTime(gain, now + 0.005);
+      }
       return Promise.resolve();
     },
     dispose() {
@@ -603,8 +609,8 @@ export function createPlayer(options?: {
       wake?.reject(abort());
       wake = undefined;
       releaseBank();
-      releaseNode();
-      modules = undefined;
+      volume?.disconnect();
+      volume = undefined;
       midi = undefined;
       transition("disposed");
       closing = audio?.close() ?? Promise.resolve();

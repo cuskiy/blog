@@ -1,5 +1,5 @@
 [workspace]
-members = ["render", "sink"]
+members = ["render"]
 resolver = "3"
 
 [profile.release]

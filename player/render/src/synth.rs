@@ -10,6 +10,9 @@ use std::sync::Arc;
 
 pub struct Synth {
     channels: [Channel; 16],
+    // Count unmatched Note Ons, not live voices. A strike can have zero
+    // or many layers and its samples may end before its Note Off.
+    held: [[u32; 128]; 16],
     voices: Vec<Voice>,
     sinc: &'static Sinc,
     effects: Effects,
@@ -20,6 +23,7 @@ impl Synth {
     pub fn new(rate: u32, capacity: usize) -> Self {
         Self {
             channels: [Channel::default(); 16],
+            held: [[0; 128]; 16],
             voices: Vec::with_capacity(capacity),
             sinc: Sinc::shared(),
             effects: Effects::new(rate),
@@ -43,9 +47,11 @@ impl Synth {
         if pins.len() > self.voices.capacity() - first {
             return Err("voice capacity exceeded");
         }
+        let held = &mut self.held[usize::from(channel)][usize::from(key)];
         let note = Note {
             channel,
             key,
+            key_order: *held + 1,
             velocity,
             preset: (preset.bank, preset.program),
         };
@@ -66,6 +72,7 @@ impl Synth {
                 }
             }
         }
+        *held = note.key_order;
         // Sibling layers in one note never choke one another.
         let (previous, new) = self.voices.split_at_mut(first);
         for voice in new.iter().filter(|v| v.class != 0) {
@@ -89,18 +96,28 @@ impl Synth {
             SystemReset => {
                 self.voices.clear();
                 self.channels.fill(Channel::default());
+                self.held.fill([0; 128]);
                 self.effects = Effects::new(self.rate);
                 return;
             }
             ProgramChange { .. } | NoteOn { .. } => unreachable!("resolved by score plan"),
         };
         let ch = &mut self.channels[usize::from(channel)];
+        let held = &mut self.held[usize::from(channel)];
         let captured = ch.cc[66] >= 64;
         match event {
+            NoteOff { key, .. } => {
+                let count = &mut held[usize::from(key)];
+                *count = count.saturating_sub(1);
+            }
             ControlChange { ctrl: 120, .. } => {
+                held.fill(0);
                 self.voices.retain(|v| v.channel != channel);
                 return;
             }
+            ControlChange {
+                ctrl: 123..=127, ..
+            } => held.fill(0),
             ControlChange { ctrl, value, .. } => ch.control(ctrl, value),
             PitchBend { value, .. } => ch.bend = value,
             ChannelPressure { value, .. } => ch.pressure = value,
@@ -109,19 +126,21 @@ impl Synth {
         }
         for voice in self.voices.iter_mut().filter(|v| v.channel == channel) {
             match event {
-                NoteOff { key, .. } if voice.key != key => continue,
-                NoteOff { .. }
-                | ControlChange {
+                NoteOff { key, .. } | PolyphonicKeyPressure { key, .. } if voice.key != key => {
+                    continue;
+                }
+                NoteOff { .. } => voice.key_order = voice.key_order.saturating_sub(1),
+                ControlChange {
                     ctrl: 123..=127, ..
-                } => voice.down = false,
+                } => voice.key_order = 0,
                 _ => voice.change(ch),
             }
             if ch.cc[66] < 64 {
                 voice.captured = false;
-            } else if !captured && voice.down {
+            } else if !captured && voice.key_order != 0 {
                 voice.captured = true;
             }
-            if !voice.down && !voice.captured && ch.cc[64] < 64 {
+            if voice.key_order == 0 && !voice.captured && ch.cc[64] < 64 {
                 voice.release(false);
             }
         }
@@ -134,13 +153,16 @@ impl Synth {
     }
 
     pub fn segment(&mut self, left: &mut [f32], right: &mut [f32]) {
-        left.fill(0.);
-        right.fill(0.);
-        let mut bus = [[0.; 2]; 64];
-        self.voices
-            .retain_mut(|voice| voice.mix(self.sinc, left, right, &mut bus));
-        for ((l, r), sends) in left.iter_mut().zip(right).zip(bus) {
-            self.effects.mix(sends, l, r);
+        // Sum before rounding back to the sample format. Each frame has
+        // the same lane order as the voice gains: left, right, room, chorus.
+        let mut mix = [[0_f64; 4]; 64];
+        let bus = &mut mix[..left.len()];
+        self.voices.retain_mut(|voice| voice.mix(self.sinc, bus));
+        for ((l, r), &[dry_l, dry_r, room, chorus]) in left.iter_mut().zip(right).zip(bus.iter()) {
+            *l = dry_l as f32;
+            *r = dry_r as f32;
+            self.effects
+                .mix(self.sinc, [room as f32, chorus as f32], l, r);
         }
     }
 }

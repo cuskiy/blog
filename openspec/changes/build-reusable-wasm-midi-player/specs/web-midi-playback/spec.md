@@ -59,12 +59,12 @@ The distribution SHALL include the exact corresponding sources, license notices 
 #### Scenario: Verify the source archive
 
 - **WHEN** CI checks the release
-- **THEN** it MUST unpack the shipped source archive, use its vendored dependencies to relink both WASM modules and compare each byte for byte with the release
+- **THEN** it MUST unpack the shipped source archive, use its vendored dependencies to relink the renderer WASM module and compare it byte for byte with the release
 
 #### Scenario: Replace a library offline
 
 - **WHEN** a recipient has staged the documented Nix prerequisites and unpacked the source release
-- **THEN** they can edit the included library and relink both modules without the blog, network, a private registry or original build scripts
+- **THEN** they can edit the included library and relink the module without the blog, network, a private registry or original build scripts
 
 ### Requirement: Predictable byte ownership
 
@@ -94,14 +94,13 @@ The player SHALL expose activation, bank loading and clearing, song loading, pla
 #### Scenario: Pause, resume and replay
 
 - **WHEN** a song is paused and then resumed
-- **THEN** it continues from the next unplayed frame without losing or repeating the queued passage
+- **THEN** it continues from the next unplayed frame without losing or repeating the rendered passage
 - **AND** natural completion is reported exactly once after the final output, and another play starts at the beginning
 
-#### Scenario: Pause within the final reserve
+#### Scenario: Pause within the final release
 
-- **WHEN** the producer has finished and a pause reaches the sink before its last queued frame plays
-- **THEN** the sink MUST stop consuming without draining, preserve the unplayed tail and acknowledge pause independently of the producer
-- **AND** resuming MUST consume that tail exactly once and report one natural end
+- **WHEN** a listener pauses during the last rendered block
+- **THEN** the unplayed tail is retained and resumes exactly once before natural completion
 
 #### Scenario: Change the song only
 
@@ -113,26 +112,27 @@ The player SHALL expose activation, bank loading and clearing, song loading, pla
 - **WHEN** the browser refuses audio activation or play is requested without both media inputs
 - **THEN** the caller receives an actionable failure rather than a playing state and can supply the missing prerequisite and retry
 
-### Requirement: Bounded seeking and readiness
+### Requirement: Complete rendering and native scheduling
 
-The player SHALL report the sample rate, score length, available rendered position and absolute played cursor. It MUST offer a finite, seconds-based seek within the score. Unplayed credits, recent raw stereo history and decoder lookahead MUST have fixed limits independent of duration.
+The player SHALL prepare the entire stereo performance, including all releases, before starting any audio. It MUST expose rate, score length, rendered frames and absolute played position. It MUST keep only the current song's audio and enforce a 256 MiB stereo PCM limit.
 
-#### Scenario: Reposition inside or outside history
+#### Scenario: Slow preparation
 
-- **WHEN** a target falls inside recent PCM, ahead of the renderer, or before retained history
-- **THEN** the next output starts at the requested frame with the same synthesis state as continuous rendering, including pedal, effects and controllers
-- **AND** paused output stays silent, a newer selection cancels stale work, and reaching the score boundary does not truncate natural releases
+- **WHEN** synthesis takes longer than the command inactivity timeout but keeps advancing
+- **THEN** the timeout renews on progress and no audio starts before successful end of render
+- **AND** the host may cancel or replace a pending song without waiting for completion or reloading the bank
 
-#### Scenario: Change intent while seeking
+#### Scenario: Native playback
 
-- **WHEN** a disconnected seek is still rebuilding the sampler and the listener pauses
-- **THEN** the pause is acknowledged without waiting for reconstruction, and the output stays silent
-- **AND** another seek or song can supersede that work without waiting for the original target or discarding the prepared bank
+- **WHEN** playback starts
+- **THEN** all remaining blocks are scheduled on one AudioContext clock through AudioBufferSourceNodes and a common GainNode, without a playback-time producer, timer refill or worklet
+- **AND** only the active final source may report completion, after the last valid frame including any release past the score end
 
-#### Scenario: No more demand
+#### Scenario: Reposition or replay
 
-- **WHEN** the stereo queue and prediction window are full or the user pauses
-- **THEN** synthesis stops until consumption, resume or reposition creates new demand
+- **WHEN** a finite seek within the score is requested or a completed performance is replayed
+- **THEN** playback uses existing buffers at the requested frame or zero for replay without re-rendering or decoding
+- **AND** paused output stays silent, and stopped sources cannot finish the replacement
 
 ### Requirement: Host-controlled output
 
@@ -194,7 +194,7 @@ The player SHALL cancel superseded work, ignore obsolete results and surface act
 #### Scenario: Reuse an output across selections
 
 - **WHEN** the host repeatedly switches songs and banks on one player
-- **THEN** the number of live output contexts, processors and rings MUST stay bounded independently of the number of selections
+- **THEN** the number of live output contexts, scheduled sources and buffers MUST stay bounded independently of the number of selections
 - **AND** each replacement MUST disconnect before lookup and reset the output before the next song can be heard
 - **AND** clearing with `forgetMidi: true` MUST discard both the song and intent, allowing the host to select the latest song without restarting the old one
 
@@ -206,7 +206,7 @@ The player SHALL cancel superseded work, ignore obsolete results and surface act
 #### Scenario: Lost audio service
 
 - **WHEN** preparation stops responding or audio processing fails during playback
-- **THEN** a bounded preparation timeout or processor error stops the affected session, settles pending work and notifies the caller how to retry
+- **THEN** a bounded inactivity timeout or output error stops the affected session, settles pending work and notifies the caller how to retry
 
 #### Scenario: Dispose during a load
 

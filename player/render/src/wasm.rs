@@ -73,14 +73,17 @@ pub fn bank(rate: u32, budget: usize) -> i32 {
 }
 
 #[unsafe(no_mangle)]
-pub fn song() -> i32 {
+pub fn song(boost: f32) -> i32 {
     run(|s| {
         let score = Score::parse(&std::mem::take(&mut s.input), s.rate)?;
         s.saturated = score.saturated_velocities;
         s.duration = score.end;
-        s.synth.as_mut().ok_or("missing bank")?.prepare(score)?;
+        s.synth
+            .as_mut()
+            .ok_or("missing bank")?
+            .prepare_with_boost(score, boost)?;
         // Return a contiguous reservation to the allocator for packet readers,
-        // transient Vorbis tables and page handles, before the first deadline.
+        // transient Vorbis tables and page handles, before rendering.
         let mut scratch = Vec::<u8>::new();
         scratch
             .try_reserve_exact(16 << 20)
@@ -89,6 +92,14 @@ pub fn song() -> i32 {
         drop(scratch);
         s.pages = pages();
         Ok(s.pcm.as_ptr() as usize)
+    })
+}
+
+#[unsafe(no_mangle)]
+pub fn clear_song() -> i32 {
+    run(|s| {
+        s.synth.as_mut().ok_or("missing bank")?.clear_song();
+        Ok(0)
     })
 }
 

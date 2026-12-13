@@ -153,12 +153,9 @@ async function checkPlayer(): Promise<void> {
   const files = [
     "index.js",
     "render.js",
-    "sink.js",
     "midi_render.wasm",
-    "midi_sink.wasm",
     "index.d.ts",
     "protocol.d.ts",
-    "sink.d.ts",
     "notices.txt",
     "source.tar.gz",
   ];

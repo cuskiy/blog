@@ -1,13 +1,13 @@
-// Opt-in only: Node hosts the two production WASM ABIs, never an audio device.
+// Opt-in only: Node hosts the production WASM renderer, never an audio device.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { assertModule, block, channels, queueSize } from "../../player/web/protocol.ts";
+import { assertModule, block, channels } from "../../player/web/protocol.ts";
 import { catalog, musicBoost } from "../../src/lib/assets.ts";
 
 const rate = 48000;
-const frames = 192 * block;
+const limit = 10 * rate;
 const budget = 512;
 const tolerance = 1e-5;
 
@@ -45,17 +45,14 @@ function score(): Uint8Array {
 function render(dir: string, id: string, boosted: boolean) {
   const bank = catalog.banks.find((b) => b.id === id);
   assert(bank);
-  const open = (name: string) => {
-    const module = new WebAssembly.Module(readFileSync(join(dir, name + ".wasm")));
-    assert.deepEqual(WebAssembly.Module.imports(module), []);
-    return new WebAssembly.Instance(module).exports;
-  };
-  const synth = open("midi_render");
-  const sink = open("midi_sink");
+  const module = new WebAssembly.Module(readFileSync(join(dir, "midi_render.wasm")));
+  assert.deepEqual(WebAssembly.Module.imports(module), []);
+  const synth = new WebAssembly.Instance(module).exports;
   assertModule(synth, [
     "input",
     "bank",
     "song",
+    "clear_song",
     "block_size",
     "duration",
     "render",
@@ -64,7 +61,6 @@ function render(dir: string, id: string, boosted: boolean) {
     "error_ptr",
     "error_size",
   ]);
-  assertModule(sink, ["init", "reserve", "volume", "push", "pull", "missing", "gaps", "queued"]);
   const check = (n: number) => {
     if (n < 0)
       throw new Error(
@@ -80,41 +76,34 @@ function render(dir: string, id: string, boosted: boolean) {
   load(readFileSync(join("static/soundfont", bank.file)));
   check(synth.bank(rate, budget));
   load(score());
-  const src = check(synth.song());
-  assert.equal(synth.duration(), rate * 3.5);
   const gain = boosted ? musicBoost : 1;
-  const { depth, prime } = queueSize(rate);
-  sink.init(depth, rate, gain);
-  sink.volume(1, 0);
-  const memory = () => [synth.memory.buffer.byteLength, sink.memory.buffer.byteLength];
-  const initial = memory();
-  const raw = new Float32Array(synth.memory.buffer, src, channels * block);
-  const out = new Float32Array(frames * channels);
-  let written = 0;
+  const src = check(synth.song(gain));
+  assert.equal(synth.duration(), rate * 3.5);
+  const initial = synth.memory.buffer.byteLength;
+  const pcm = new Float32Array(synth.memory.buffer, src, channels * block);
+  const track = new Float32Array(limit * channels);
+  let frames = 0;
   let peak = 0;
-  for (let i = 0; i < frames; i += 128) {
-    while (written < frames && sink.queued() < prime * block) {
-      check(synth.predict(rate * 2));
-      assert.equal(check(synth.render()), block);
-      const ptr = sink.reserve();
-      assert(ptr > 0);
-      for (const x of raw) peak = Math.max(peak, Math.abs(x));
-      new Float32Array(sink.memory.buffer, ptr, raw.length).set(raw);
-      sink.push(block);
-      written += block;
-    }
-    const ptr = sink.pull(128, 0);
+  for (;;) {
+    check(synth.predict(rate * 2));
+    const n = check(synth.render());
+    assert(n <= block && frames + n <= limit);
     for (let c = 0; c < channels; c++) {
-      out.set(new Float32Array(sink.memory.buffer, ptr + c * block * 4, 128), frames * c + i);
+      const side = pcm.subarray(c * block, c * block + n);
+      for (const x of side) peak = Math.max(peak, Math.abs(x));
+      track.set(side, c * limit + frames);
     }
+    frames += n;
+    if (n < block) break;
   }
-  assert.deepEqual(memory(), initial);
-  assert.equal(sink.queued(), 0);
-  assert.equal(sink.gaps(), 0);
-  assert.equal(sink.missing(), 0);
+  assert(frames > synth.duration());
+  assert.equal(synth.memory.buffer.byteLength, initial);
+  track.copyWithin(frames, limit, limit + frames);
+  const out = track.subarray(0, frames * channels);
   const decoded = synth.stat(0),
     pinned = synth.stat(1);
   assert(pinned > 0 && pinned <= decoded && decoded <= budget * 2 ** 20);
+  check(synth.clear_song());
   assert(Number.isFinite(peak));
   const segments = [];
   for (let start = 0; start < frames; start += rate / 2) {
@@ -148,15 +137,13 @@ function render(dir: string, id: string, boosted: boolean) {
       decoded,
       pinned,
       memory: initial,
-      missing: sink.missing(),
-      gaps: sink.gaps(),
       nonfinite: 0,
       overflow: 0,
     }),
   );
   const header = Float32Array.of(gain, peak);
   process.stdout.write(Buffer.from(header.buffer));
-  process.stdout.write(Buffer.from(out.buffer));
+  process.stdout.write(Buffer.from(out.buffer, 0, out.byteLength));
 }
 
 function run(dir: string, id: string, boosted: boolean) {
@@ -166,7 +153,8 @@ function run(dir: string, id: string, boosted: boolean) {
     maxBuffer: 4 << 20,
     stdio: ["ignore", "pipe", "inherit"],
   });
-  assert.equal(bytes.length, (2 + channels * frames) * 4);
+  const frames = (bytes.length / 4 - 2) / channels;
+  assert(Number.isInteger(frames) && frames > 0 && frames <= limit);
   const [gain, peak] = new Float32Array(bytes.buffer, bytes.byteOffset, 2);
   assert(gain !== undefined && peak !== undefined);
   return { gain, peak, pcm: new Float32Array(bytes.buffer, bytes.byteOffset + 8, channels * frames) };
@@ -200,7 +188,7 @@ else {
     const amplified = pair(true);
     assert.equal(raw.gain, 1);
     assert.equal(amplified.gain, musicBoost);
-    assert.equal(raw.peak, amplified.peak);
+    assert.equal(raw.pcm.length, amplified.pcm.length);
     const protectedPeak = raw.peak * musicBoost;
     console.log({
       id,

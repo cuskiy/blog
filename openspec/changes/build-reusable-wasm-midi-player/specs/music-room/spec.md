@@ -72,7 +72,7 @@ The host SHALL provide a compact control area with a 0–100% volume slider star
 #### Scenario: Adjust volume
 
 - **WHEN** the listener moves the slider before or during playback
-- **THEN** the visible and accessible readings agree, 100% requests 9×, 50% requests 4.5×, 0% mutes without pausing and the target survives track and bank changes on this page
+- **THEN** the visible and accessible readings agree, 100% plays the protected 9× render, 50% halves that mix, 0% mutes without pausing and the target survives track and bank changes on this page
 
 #### Scenario: Finish a track
 
@@ -93,7 +93,7 @@ The host SHALL present the full name and available description inside each alway
 
 ### Requirement: Track credits and progress
 
-A title SHALL be literal and the artist an independent optional field. The player MUST expose a compact labeled native range directly below the transport buttons, played and rendered positions, current time and duration. Loading, seeking, buffering, failure and retry MUST be distinguishable. No loudness correction control or track analysis SHALL be used.
+A title SHALL be literal and the artist an independent optional field. The player MUST expose a compact labeled native range directly below the transport buttons, played and rendered positions, current time and duration. Loading, full-track rendering, seeking, failure and retry MUST be distinguishable. The timeline MUST stay disabled until the complete performance is available. No loudness correction control or track analysis SHALL be used.
 
 #### Scenario: A title contains punctuation but no artist
 
@@ -104,7 +104,13 @@ A title SHALL be literal and the artist an independent optional field. The playe
 
 - **WHEN** a user drags the range or adjusts it with the keyboard
 - **THEN** input previews a time, only commitment issues a seek and stale updates do not override the preview
-- **AND** waiting for a distant target shows progress, preserves pause intent and never triggers a playlist advance
+- **AND** a seek uses retained audio, preserves pause intent and never triggers a playlist advance
+
+#### Scenario: Wait for the complete track
+
+- **WHEN** a song is rendering
+- **THEN** the page shows progress independently of bank download, keeps the played cursor at zero and permits replacement
+- **AND** an excessive score or tail reports the audio size limit, not a network error, and never starts a partial performance
 
 #### Scenario: Retarget while waiting
 
@@ -147,8 +153,13 @@ The host SHALL verify complete bank downloads by size and content digest before 
 
 #### Scenario: Storage is unavailable
 
-- **WHEN** verified bytes are usable online but persistent storage fails
-- **THEN** playback remains possible and the listener is warned which preference or offline capability was not saved
+- **WHEN** the listener's bank preference or a verified bank cannot be saved
+- **THEN** playback remains possible and the listener is warned which preference or bank was not saved
+
+#### Scenario: Background offline preparation is unavailable
+
+- **WHEN** the browser lacks service worker support or background registration or installation fails on page open
+- **THEN** the host shows no offline warning or refresh prompt and keeps online playback available
 
 ### Requirement: Coherent updates
 

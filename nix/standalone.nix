@@ -14,7 +14,6 @@ let
         ../Cargo.toml
         ../Cargo.lock
         ../render
-        ../sink
         (pkgs.lib.fileset.maybeMissing ../overrides)
         ../vendor
       ];

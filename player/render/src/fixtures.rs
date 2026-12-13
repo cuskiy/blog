@@ -1,8 +1,9 @@
 //! Controlled oscillator and real-bank fixtures exercise the full voice path.
 use crate::bank::{Bank, metadata};
 use crate::{
+    control::Channel,
     instrument::SoundFont,
-    pcm::{PAGE, Pcm},
+    pcm::{PAGE, Pcm, Sinc},
     synth::Synth,
     timeline::{MidiEvent, MidiEvent::*},
 };
@@ -120,7 +121,12 @@ fn voice(
                     .unwrap()
             }
             while events.peek().is_some_and(|(frame, _)| *frame == pos) {
-                synth.send_event(events.next().unwrap().1)
+                match events.next().unwrap().1 {
+                    NoteOn { channel, key, vel } => synth
+                        .start_note(channel, key, vel, &preset, &samples)
+                        .unwrap(),
+                    event => synth.send_event(event),
+                }
             }
             let mut until = base + 64;
             if pos < at {
@@ -266,16 +272,252 @@ fn exact_onsets() {
     }
 }
 
+fn cc(ctrl: u8, value: u8) -> MidiEvent {
+    ControlChange {
+        channel: 0,
+        ctrl,
+        value,
+    }
+}
+
+#[test]
+fn overlapping_strikes_release_in_order_even_without_live_layers() {
+    let mut sf = oscillator(48000, 13500, true);
+    let layers = &mut sf.instruments[0].zones;
+    let range = |low, high| Generator {
+        ty: SfEnum::Value(VelRange),
+        amount: Range(soundfont::raw::GeneratorAmountRange { low, high }),
+    };
+    // Velocity 1 has no region, 2 ends naturally, 3–127 play two looping layers.
+    let mut short = layers[0].clone();
+    short.gen_list.retain(|g| g.ty != SampleModes);
+    short.gen_list.insert(0, range(2, 2));
+    layers[0].gen_list.insert(0, range(3, 127));
+    layers.push(layers[0].clone());
+    layers.push(short);
+    let font = SoundFont::index(&sf).unwrap();
+    let data = (0..128).map(osc).collect::<Vec<_>>();
+    let second = NoteOn {
+        channel: 0,
+        key: 60,
+        vel: 110,
+    };
+    let off = NoteOff {
+        channel: 0,
+        key: 60,
+    };
+    let reference = voice(&font, &data, 512, 60, &[], 110, 16384);
+    assert!(energy(&reference[14500..16000], 0) > 0.01);
+    for velocity in [1, 2, 80] {
+        let events = [
+            (512, second),
+            (768, cc(64, 127)),
+            (1024, off),
+            (1280, cc(64, 0)),
+            (16000, off),
+        ];
+        let out = voice(&font, &data, 0, 60, &events, velocity, 30080);
+        assert_eq!(out[14500..16000], reference[14500..16000]);
+        assert_eq!(energy(&out[29000..], 0), 0.);
+    }
+    // Sostenuto captures only the first strike, not a later repeat.
+    let events = [(256, cc(66, 127)), (512, second), (768, off), (1024, off)];
+    let held = voice(&font, &data, 0, 60, &events, 80, 16384);
+    let first = voice(&font, &data, 0, 60, &[], 80, 16384);
+    assert_eq!(held[14500..], first[14500..]);
+
+    for clear in [cc(120, 0), cc(123, 0), SystemReset] {
+        let events = [(256, clear), (512, second), (1024, off)];
+        let out = voice(&font, &data, 0, 60, &events, 1, 16384);
+        assert!(energy(&out[640..1024], 0) > 0.);
+        assert_eq!(energy(&out[14500..], 0), 0.);
+    }
+}
+
+#[test]
+fn pressure_on_another_key_does_not_retime_vibrato() {
+    let font = fixture(48000, 13500, true);
+    let data = (0..128).map(osc).collect::<Vec<_>>();
+    let play = |events: &[(usize, MidiEvent)]| voice(&font, &data, 0, 60, events, 110, 4096);
+    let vibrato = (0, cc(1, 127));
+    let pressure = PolyphonicKeyPressure {
+        channel: 0,
+        key: 61,
+        value: 127,
+    };
+    let reference = play(&[vibrato]);
+    assert_ne!(reference, play(&[]));
+    assert_eq!(reference, play(&[vibrato, (1037, pressure)]));
+}
+
+#[test]
+fn tuning_and_controller_reset_preserve_independent_parameters() {
+    let font = fixture(48000, 13500, true);
+    let region = font.presets()[0].regions(60, 110).next().unwrap();
+    let mut ch = Channel::default();
+    let cents = |ch: &Channel| {
+        let (params, key) = ch.params(region, 60, 110);
+        assert_eq!(key, 60);
+        params.get(CoarseTune) * 100. + params.get(FineTune)
+    };
+    ch.control(101, 0);
+    ch.control(100, 0);
+    ch.control(6, 12);
+    ch.control(38, 49);
+    ch.control(96, 0);
+    ch.control(100, 1);
+    ch.control(6, 96);
+    ch.control(100, 2);
+    ch.control(6, 67);
+    ch.control(97, 0);
+    ch.control(38, 127); // Coarse tuning ignores the LSB.
+    ch.control(100, 1);
+    ch.control(38, 1);
+    assert!((cents(&ch) - (250. + 100. / 8192.)).abs() < 0.0001);
+    ch.control(97, 0);
+    ch.bend = 16383;
+    assert!((cents(&ch) - 1500.).abs() < 0.001);
+
+    let kept = [7, 10, 70, 74, 79, 91, 92, 93, 94, 95];
+    for ctrl in kept {
+        ch.control(ctrl, 42);
+    }
+    ch.control(11, 30);
+    ch.control(66, 127);
+    ch.poly[60] = 90;
+    ch.pressure = 91;
+    ch.control(121, 0);
+    for ctrl in kept {
+        assert_eq!(ch.cc[usize::from(ctrl)], 42);
+    }
+    assert_eq!((ch.cc[11], ch.cc[66], ch.poly[60], ch.pressure), (127, 0, 0, 0));
+    ch.control(6, 0); // Null selection after reset.
+    assert_eq!(cents(&ch), 250.);
+    ch.control(101, 0);
+    ch.control(100, 2);
+    ch.control(99, 0); // Switching to NRPN cancels the previous RPN.
+    ch.control(6, 0);
+    ch.bend = 0;
+    assert!((cents(&ch) + 1000.).abs() < 0.001);
+}
+
+#[test]
+fn live_tuning_reaches_the_next_octave_without_restarting_the_note() {
+    let font = fixture(48000, 13500, true);
+    let data = (0..128).map(osc).collect::<Vec<_>>();
+    let play = |at, key, ev: &[(usize, MidiEvent)]| voice(&font, &data, at, key, ev, 110, 2048);
+    let tune = [(256, cc(101, 0)), (256, cc(100, 2)), (256, cc(6, 76))];
+    let live = play(0, 60, &tune);
+    assert_eq!(live[..256], play(0, 60, &[])[..256]);
+    assert_ne!(live[256], [0., 0.]);
+    // After four whole periods the two read heads are in phase. Allow
+    // the low-pass filter to settle after the change of sample rate.
+    let octave = play(0, 72, &[]);
+    for (a, b) in live[512..].iter().zip(&octave[512..]) {
+        assert!((a[0] - b[0]).abs() < 1e-6);
+    }
+    assert_eq!(play(512, 60, &tune), play(512, 72, &[]));
+    let mut reset = tune.to_vec();
+    reset.push((384, SystemReset));
+    assert_eq!(play(512, 60, &reset), play(512, 60, &[]));
+}
+
+#[test]
+fn late_modulation_uses_the_running_envelope_and_changes_resampling_band() {
+    let data = (0..128).map(osc).collect::<Vec<_>>();
+    let render = |dest, events: &[(usize, MidiEvent)]| {
+        let mut sf = oscillator(48000, 13500, true);
+        let mut route = default_modulators::DEFAULT_MOD2VIBLFO_MOD;
+        route.src.controller_palette = ControllerPalette::Midi(2);
+        route.dest = dest;
+        route.amount = 1200;
+        sf.instruments[0].zones[0].mod_list.push(route);
+        let font = SoundFont::index(&sf).unwrap();
+        voice(&font, &data, 0, 60, events, 110, 2048)
+    };
+    // By frame 513 the envelope has reached unity, even though the
+    // controller was at zero. Switching it on must not restart the attack.
+    let events = [(513, cc(2, 127)), (1041, cc(2, 0))];
+    let routed = render(ModEnvToPitch, &events);
+    assert_ne!(routed, render(ModEnvToPitch, &[]));
+    assert_eq!(routed, render(FineTune, &events));
+}
+
+#[test]
+fn quiet_layer_survives_cancellation_in_the_stereo_mix() {
+    let font = fixture(48000, 13500, true);
+    let preset = &font.presets()[0];
+    let mix = |levels: &[f32]| {
+        let mut synth = Synth::new(48000, levels.len());
+        for &level in levels {
+            let mut pcm = Pcm::reserve(&mut vec![Vec::with_capacity(PAGE)], 128).unwrap();
+            pcm.write(0, &[level; 128]);
+            synth
+                .start_note(0, 60, 110, preset, &[(0, Arc::new(pcm))])
+                .unwrap();
+        }
+        let (mut left, mut right) = ([0.; 64], [0.; 64]);
+        synth.segment(&mut left, &mut right);
+        (left, right)
+    };
+    // A deliberately sub-ulp contribution between cancelling layers.
+    let quiet = 2_f32.powi(-27);
+    let solo = mix(&[quiet]);
+    assert!(solo.0[63] > 0. && solo.1[63] > 0.);
+    assert_eq!(mix(&[0.5, quiet, -0.5]), solo);
+}
+
+#[test]
+fn fractional_chorus_taps_retain_highs_across_the_ring_seam() {
+    let sinc = Sinc::shared();
+    // Quarter-rate cosine with a crest halfway between the last and
+    // first samples. A linear read at that point would lose 3 dB.
+    let tone = |t: f64| ((t + 0.5) * std::f64::consts::FRAC_PI_2).cos() as f32;
+    let ring: [f32; 32] = std::array::from_fn(|i| tone(i as f64));
+    assert!((sinc.delay(&ring, 12, 12.5) - 1.).abs() < 0.02);
+    for head in 0..ring.len() {
+        assert!((sinc.delay(&ring, head, 12.) - ring[(head + 20) % 32]).abs() < 1e-6);
+        assert!((sinc.delay(&ring, head, 12.25) - tone(head as f64 - 12.25)).abs() < 0.02);
+        assert!((sinc.delay(&[0.25; 32], head, 12.37) - 0.25).abs() < 1e-6);
+    }
+}
+
+#[test]
+fn stereo_returns_preserve_the_attack_and_decay_after_the_send_stops() {
+    let font = fixture(48000, 13500, true);
+    let data = (0..128).map(osc).collect::<Vec<_>>();
+    let play = |events: &[(usize, MidiEvent)]| voice(&font, &data, 0, 60, events, 110, 8192);
+    let dry = play(&[]);
+    for send in [91, 93] {
+        let on = (0, cc(send, 127));
+        let off = (512, cc(send, 0));
+        let wet = play(&[on, off]);
+        // The direct sound is unchanged until the first reflection.
+        assert_eq!(wet[..880], dry[..880]);
+        let mut mid = 0.;
+        let mut side = 0.;
+        for (w, d) in wet.iter().zip(&dry) {
+            let l = w[0] - d[0];
+            let r = w[1] - d[1];
+            mid += (l + r).powi(2);
+            side += (l - r).powi(2);
+        }
+        assert!(mid > 0. && side > 0. && side < mid, "CC{send}");
+        if send == 93 {
+            assert_eq!(wet[1800..], dry[1800..]);
+        } else {
+            assert_ne!(wet[1800..], dry[1800..]);
+        }
+        let reset = play(&[on, off, (777, SystemReset)]);
+        assert_eq!(energy(&reset[777..], 0) + energy(&reset[777..], 1), 0.);
+    }
+}
+
 #[test]
 fn expressive_sends_and_tails() {
     let base = fixture(48000, 13500, true);
     let data = (0..128).map(osc).collect::<Vec<_>>();
     let play = |events: &[(usize, MidiEvent)]| voice(&base, &data, 0, 60, events, 110, 48000);
-    let cc = |ctrl, value| ControlChange {
-        channel: 0,
-        ctrl,
-        value,
-    };
     let dry = play(&[]);
     let off = NoteOff {
         channel: 0,

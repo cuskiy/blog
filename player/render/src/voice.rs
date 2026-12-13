@@ -167,7 +167,8 @@ fn lfo(time: u32, delay: u32, freq: f32, rate: f32) -> f32 {
 pub struct Voice {
     pub channel: u8,
     pub key: u8,
-    pub down: bool,
+    // One-based FIFO position among strikes of this key; zero after key-up.
+    pub key_order: u32,
     pub captured: bool,
     pub class: u8,
     pub preset: (u32, u32),
@@ -177,12 +178,11 @@ pub struct Voice {
     rate: f32,
     params: Params,
     volume: Envelope,
-    modulation: Envelope,
+    modulation: Option<Envelope>,
     filter: DirectForm1<f32>,
     cutoff: f32,
     frame: u32,
     pitch: f32,
-    step: f64,
     gains: [f32; 4],
     target: [f32; 4],
     ramp: u32,
@@ -200,6 +200,7 @@ fn lowpass(rate: f32, cutoff: f32, q: f32) -> Coefficients<f32> {
 pub struct Note {
     pub channel: u8,
     pub key: u8,
+    pub key_order: u32,
     pub velocity: u8,
     pub preset: (u32, u32),
 }
@@ -214,11 +215,14 @@ impl Voice {
     ) -> Result<Self, &'static str> {
         let (p, key) = ch.params(&region, note.key, note.velocity);
         let reader = Reader::new(pcm, region.loops, &p)?;
+        let modulation = region
+            .uses_mod_env
+            .then(|| Envelope::new(&p, key, rate, false));
         let mut voice = Self {
             channel: note.channel,
             key: note.key,
             velocity: note.velocity,
-            down: true,
+            key_order: note.key_order,
             captured: false,
             class: p.get(ExclusiveClass) as u8,
             preset: note.preset,
@@ -228,9 +232,8 @@ impl Voice {
             params: p,
             frame: 0,
             pitch: 0.,
-            step: 0.,
             volume: Envelope::new(&p, key, rate, true),
-            modulation: Envelope::new(&p, key, rate, false),
+            modulation,
             filter: DirectForm1::new(lowpass(rate, p.get(InitialFilterFc), p.get(InitialFilterQ))),
             cutoff: p.get(InitialFilterFc),
             gains: [0.; 4],
@@ -273,7 +276,9 @@ impl Voice {
         let fast = exclusive.then_some((self.rate * 0.005) as u32);
         self.reader.release();
         self.volume.release(fast);
-        self.modulation.release(fast);
+        if let Some(env) = &mut self.modulation {
+            env.release(fast);
+        }
     }
 
     // Control-rate modulation is tied to voice age, never to host block boundaries.
@@ -281,16 +286,12 @@ impl Voice {
         let p = &self.params;
         // Static voices need no periodic trigonometry. Channel changes
         // can activate a previously zero modulation route at any frame.
-        self.modulated = [
-            ModEnvToPitch,
-            ModEnvToFilterFc,
-            ModLfoToPitch,
-            VibLfoToPitch,
-            ModLfoToFilterFc,
-            ModLfoToVolume,
-        ]
-        .iter()
-        .any(|&g| p.get(g) != 0.);
+        let use_lfo = [ModLfoToPitch, ModLfoToFilterFc, ModLfoToVolume]
+            .into_iter()
+            .any(|g| p.get(g) != 0.);
+        let use_vibrato = p.get(VibLfoToPitch) != 0.;
+        self.modulated =
+            use_lfo || use_vibrato || p.get(ModEnvToPitch) != 0. || p.get(ModEnvToFilterFc) != 0.;
         let wave = |delay, freq| {
             lfo(
                 self.frame,
@@ -299,14 +300,23 @@ impl Voice {
                 self.rate,
             )
         };
-        let modulation = wave(DelayModLFO, FreqModLFO);
-        let vibrato = wave(DelayVibLFO, FreqVibLFO);
+        let modulation = if use_lfo {
+            wave(DelayModLFO, FreqModLFO)
+        } else {
+            0.
+        };
+        let vibrato = if use_vibrato {
+            wave(DelayVibLFO, FreqVibLFO)
+        } else {
+            0.
+        };
         let cents = self.pitch
             + env * p.get(ModEnvToPitch)
             + modulation * p.get(ModLfoToPitch)
             + vibrato * p.get(VibLfoToPitch);
-        self.step = f64::from(self.region.rate) / f64::from(self.rate)
+        let step = f64::from(self.region.rate) / f64::from(self.rate)
             * f64::from(ratio(cents.clamp(-24000., 24000.)));
+        self.reader.set_step(step);
         let cutoff = p.get(InitialFilterFc)
             + env * p.get(ModEnvToFilterFc)
             + modulation * p.get(ModLfoToFilterFc);
@@ -314,6 +324,10 @@ impl Voice {
             self.filter
                 .update_coefficients(lowpass(self.rate, cutoff, p.get(InitialFilterQ)));
             self.cutoff = cutoff;
+        }
+        // Pitch and filter modulation do not change pan or send levels.
+        if !self.update && p.get(ModLfoToVolume) == 0. {
+            return;
         }
         let pan = (p.get(Pan).clamp(-500., 500.) + 500.) * std::f32::consts::FRAC_PI_2 / 1000.;
         let level = 0.1
@@ -335,18 +349,12 @@ impl Voice {
         self.update = false;
     }
 
-    pub fn mix(
-        &mut self,
-        sinc: &Sinc,
-        left: &mut [f32],
-        right: &mut [f32],
-        sends: &mut [[f32; 2]],
-    ) -> bool {
-        for ((l, r), bus) in left.iter_mut().zip(right).zip(sends) {
+    pub fn mix(&mut self, sinc: &Sinc, bus: &mut [[f64; 4]]) -> bool {
+        for frame in bus {
             if self.volume.released && self.volume.release == 0 {
                 return false;
             }
-            let env = self.modulation.next();
+            let env = self.modulation.as_mut().map_or(0., Envelope::next);
             if self.update || (self.modulated && self.frame.is_multiple_of(64)) {
                 self.refresh(env);
             }
@@ -355,7 +363,7 @@ impl Voice {
                 self.frame += 1;
                 continue;
             }
-            let Some(sample) = self.reader.next(sinc, self.step) else {
+            let Some(sample) = self.reader.next(sinc) else {
                 return false;
             };
             if self.ramp > 0 {
@@ -365,10 +373,9 @@ impl Voice {
                 self.ramp -= 1;
             }
             let value = self.filter.run(sample) * self.volume.next();
-            *l += value * self.gains[0];
-            *r += value * self.gains[1];
-            bus[0] += value * self.gains[2];
-            bus[1] += value * self.gains[3];
+            for (sum, gain) in frame.iter_mut().zip(self.gains) {
+                *sum += f64::from(value * gain);
+            }
             self.frame += 1;
         }
         true

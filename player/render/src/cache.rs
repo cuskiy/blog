@@ -163,7 +163,7 @@ impl Cache {
         Ok(())
     }
 
-    /// One bounded slice. Caller schedules only with sufficient output credit.
+    /// One bounded slice between render calls.
     pub fn predict(
         &mut self,
         events: &[(u32, Command)],

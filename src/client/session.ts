@@ -12,7 +12,7 @@ interface Session {
   readonly player: MidiPlayer;
   readonly lifetime: AbortController;
   readonly ready: Promise<void>;
-  file?: string;
+  song?: { file: string; ready: Promise<void> };
 }
 
 async function score(file: string, signal: AbortSignal): Promise<ArrayBuffer> {
@@ -60,7 +60,7 @@ export function createPlayback(
     const player = createPlayer({
       boost: musicBoost,
       onProgress(stats) {
-        if (session?.player === player && session.file) progress(stats);
+        if (session?.player === player && session.song) progress(stats);
       },
       onState(state) {
         if (session?.player !== player || state !== player.state) return;
@@ -108,25 +108,24 @@ export function createPlayback(
       await active.ready;
       request.throwIfAborted();
       if (file === undefined) return;
-      if (active.file !== file) {
-        delete active.file;
-        const pause =
-          player.state === "playing" ||
-          player.state === "buffering" ||
-          player.state === "seeking" ||
-          player.state === "ready"
-            ? player.pause()
-            : undefined;
-        const [midi] = await Promise.all([score(file, request), pause]);
+      if (active.song?.file !== file) {
+        // Stop even a partial render before fetching a replacement MIDI.
+        delete active.song;
+        player.clearMidi();
+        const midi = await score(file, request);
         request.throwIfAborted();
-        await player.setMidi(midi);
-        request.throwIfAborted();
-        active.file = file;
-        progress(player.stats());
+        active.song = { file, ready: player.setMidi(midi) };
       }
+      await active.song.ready;
+      request.throwIfAborted();
+      progress(player.stats());
       await transport(playing ? player.play() : player.pause());
     } catch (error) {
-      if (!request.aborted && session === active) close();
+      if (!request.aborted && session === active) {
+        // A rejected score does not invalidate the bank or its sample cache.
+        if (player.state === "bank-ready") delete active.song;
+        else close();
+      }
       throw error;
     }
   }
@@ -138,7 +137,7 @@ export function createPlayback(
       return session?.player.state;
     },
     async seek(seconds: number) {
-      if (!session?.file) throw new Error("No track to seek");
+      if (!session?.song) throw new Error("No track to seek");
       await transport(session.player.seek(seconds));
     },
   };
