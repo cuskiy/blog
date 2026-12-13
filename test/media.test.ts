@@ -93,6 +93,7 @@ it("versions media from the names and bytes actually published", async (test) =>
   }
   await assert.rejects(emitMedia(source, one, { ...justOther, banks: [other, other] }), /duplicate/u);
   await assert.rejects(emitMedia(source, one, { ...justOther, defaultId: "removed" }), /Unknown default/u);
+  await assert.rejects(emitMedia(source, one, { ...justOther, defaultId: "auto" }), /Unknown default/u);
   await rm(piano);
   await assert.rejects(emitMedia(source, join(root, "missing")), /SalamanderGrandPiano/);
 });

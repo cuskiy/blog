@@ -19,6 +19,7 @@ export function validateCatalog(selection: Catalog): void {
     ids.add(id);
     names.add(file);
   }
+  if (ids.size > 1) ids.add("auto");
   if (!ids.has(selection.defaultId)) throw new Error(`Unknown default SoundFont: ${selection.defaultId}`);
 }
 

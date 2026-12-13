@@ -29,7 +29,7 @@ export interface Catalog {
 
 // Preserve the literal bank IDs so playlist references are checked by TypeScript.
 export const catalog = {
-  defaultId: "musescore",
+  defaultId: "auto",
   banks: [
     {
       id: "musescore",

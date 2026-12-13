@@ -18,7 +18,7 @@ The music room SHALL use only the public player interface. One host catalog MUST
 
 #### Scenario: Invalid configuration
 
-- **WHEN** a declared bank file or required attribution is missing, identifiers collide or the default is not in the catalog
+- **WHEN** a declared bank file or required attribution is missing, identifiers collide or the default is not an available choice
 - **THEN** publication fails with a diagnostic identifying the configuration problem
 
 ### Requirement: Explicit selection and retry
@@ -28,7 +28,7 @@ The host SHALL restore the last successful automatic or still-configured manual 
 #### Scenario: First open and successful selection
 
 - **WHEN** the current blog opens without a usable preference
-- **THEN** MuseScore General is selected and no SF3 is requested until a bank or song is activated
+- **THEN** Automatic is selected and no SF3 is requested until a bank or song is activated
 - **AND** once the listener successfully prepares another bank, a later open restores that choice when storage is available
 
 #### Scenario: Switching on a slow connection

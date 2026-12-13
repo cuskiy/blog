@@ -196,9 +196,9 @@ describe("musicPage", () => {
       assets,
     );
     assert.match(html, /role="group" aria-label="音源"/);
-    assert.match(html, /data-sound-font="musescore" aria-pressed="true" disabled/);
+    assert.match(html, /data-sound-font="musescore" aria-pressed="false" disabled/);
     assert.match(html, /data-sound-font="salamander" aria-pressed="false" disabled/);
-    assert.match(html, /data-sound-font="auto" aria-pressed="false" disabled/);
+    assert.match(html, /data-sound-font="auto" aria-pressed="true" disabled/);
     assert.equal(html.match(/data-sound-font=/gu)?.length, 3);
     assert.ok(html.indexOf("data-sound-font") < html.indexOf("data-track"));
     assert.match(html, /data-track="solo\.mid" data-recommended-font="salamander" disabled/);

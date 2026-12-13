@@ -63,11 +63,11 @@ RELEASE_DIR SCALAR_DIR` with the two WASM pairs. The script creates a short
 score, enumerates the catalog, and limits each child to ten seconds. It is
 not part of the build, preview or player.
 
-MuseScore General is the initial bank. It preserves multi-instrument parts
-and drums. Salamander Grand Piano uses a sampled Yamaha C5 for every part,
-including percussion. A manual choice applies across the playlist. Automatic
-uses each file's explicit `soundFont` in `src/lib/content/music.ts`. The
-first assignments use Salamander for acoustic piano alone and MuseScore
+Automatic is the default. It uses each file's explicit `soundFont` in
+`src/lib/content/music.ts`. A manual choice applies across the playlist.
+MuseScore General preserves multi-instrument parts and drums. Salamander
+Grand Piano uses a sampled Yamaha C5 for every part, including percussion.
+The playlist recommends Salamander for acoustic piano alone and MuseScore
 for other instrumentation. Edit the ID to change an arrangement's choice;
 the player does not infer a bank from a title or the score.
 
@@ -112,8 +112,8 @@ lowercase ID (letters, digits and hyphens; start with a letter), a unique local
 `.sf3` filename, a label, optional short label and note and a local `.txt` attribution file
 with the required notices. Both names start with a letter or digit and use
 ASCII letters, digits, underscores, dots or hyphens; no directories. Set
-`defaultId` to one of the IDs. The ID `auto` is reserved. Update any playlist
-references to removed IDs. A missing or unknown recommendation is an error.
+`defaultId` to a bank ID or, with multiple banks, the reserved choice `auto`.
+Update any playlist references to removed IDs. A missing or unknown recommendation is an error.
 Rebuild. A single bank works too, without a redundant automatic choice. Order, labels,
 the combined credits and versioned downloads follow the catalog. Removed
 preferences revert to the default. Neither the MIDI files nor the
